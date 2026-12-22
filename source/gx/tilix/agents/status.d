@@ -43,7 +43,7 @@ bool findAgent(int rootPid, out AgentSession session) {
     if (rootPid <= 0) return false;
     AgentSession[int] sessions = readAgentSessions(agentSessionsDirectory);
     if (sessions.length == 0) return false;
-    int pid = findSessionPid(rootPid, sessions, readProcessChildren());
+    int pid = findSessionPid(rootPid, sessions, recentProcessChildren());
     if (pid <= 0) return false;
     session = sessions[pid];
     return true;
@@ -106,6 +106,18 @@ int parseParentPid(string stat) {
     } catch (ConvException e) {
         return 0;
     }
+}
+
+/// Every terminal asks at about the same time, so one reading serves them all
+int[][int] recentProcessChildren() {
+    import core.time : MonoTime, seconds;
+    static int[][int] children;
+    static MonoTime readAt;
+    if (children.length == 0 || MonoTime.currTime - readAt > 1.seconds) {
+        children = readProcessChildren();
+        readAt = MonoTime.currTime;
+    }
+    return children;
 }
 
 int[][int] readProcessChildren() {

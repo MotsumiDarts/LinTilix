@@ -99,9 +99,10 @@ RemoteCommand parseRemoteCommand(string[] args) {
     }
 }
 
-/// A title on one line: line breaks, tabs and runs of spaces become single spaces.
+/// A title on one line: line breaks and tabs become single spaces.
 string cleanTitle(string value) {
-    return value.split().join(" ");
+    import std.algorithm : filter, splitter;
+    return value.splitter!(c => c == '\r' || c == '\n' || c == '\t').filter!(part => part.length > 0).join(" ").strip();
 }
 
 /// Runs a pane command from the shell and returns the process exit code.
@@ -152,7 +153,8 @@ unittest {
     assert(parseRemoteCommand(["help"]).help);
 
     RemoteCommand rename = parseRemoteCommand(["tab", "rename", "my", " new\nname "]);
-    assert(rename.verb == RemoteVerb.TAB_RENAME && rename.argument == "my new name");
+    assert(rename.verb == RemoteVerb.TAB_RENAME && rename.argument == "my  new name", rename.argument);
+    assert(cleanTitle(" a\r\n\tb  c ") == "a b  c");
 
     foreach (bad; [["tab"], ["tab", "close"], ["tab", "get", "x"], ["tab", "rename"], ["tab", "rename", " \t"], ["compact", "now"], ["help", "me"], ["nope"]]) {
         assert(parseRemoteCommand(bad).error.length > 0);

@@ -17,6 +17,7 @@ import gdk.RGBA;
 import glib.Util;
 
 import gx.gtk.color;
+import gx.gtk.resource : getDataDirs;
 import gx.gtk.util;
 import gx.i18n.l10n;
 import gx.tilix.constants;
@@ -171,7 +172,7 @@ int findSchemeByColors(ColorScheme[] schemes, ColorScheme scheme) {
  */
 ColorScheme[] loadColorSchemes() {
     ColorScheme[] schemes;
-    string[] paths = Util.getSystemDataDirs() ~ Util.getUserConfigDir();
+    string[] paths = getDataDirs() ~ Util.getUserConfigDir();
     foreach (path; paths) {
         auto fullpath = buildPath(path, APPLICATION_CONFIG_FOLDER, SCHEMES_FOLDER);
         trace("Loading color schemes from " ~ fullpath);

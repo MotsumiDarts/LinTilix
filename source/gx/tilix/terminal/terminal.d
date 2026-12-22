@@ -152,9 +152,15 @@ import gx.tilix.terminal.regex;
 import gx.tilix.terminal.search;
 import gx.tilix.terminal.util;
 import gx.tilix.terminal.monitor;
+import gx.tilix.agents.colorsdialog;
 import gx.tilix.agents.compact;
+import gx.tilix.agents.role;
 import gx.tilix.agents.status;
 import gx.tilix.remote;
+import gx.tilix.links;
+import gx.tilix.ssh.cluster : sshCommand, sshHost;
+import gx.tilix.ssh.config : listSshHosts, userSshConfigPath;
+import gx.tilix.ssh.health;
 import gx.tilix.terminal.activeprocess;
 
 /**
@@ -227,6 +233,12 @@ private:
 
     Box bTitle;
     MenuButton mbTitle;
+    EventBox evAgent;
+    Label lblAgent;
+    MenuButton mbHost;
+    Label lblHost;
+    GMenu hostMenu;
+    Label lblHealth;
     Label lblTitle;
     ToggleButton tbSyncInput;
     Spinner spBell;
@@ -248,6 +260,7 @@ private:
     Popover pmContext;
 
     SimpleAction saMaximize;
+    SimpleAction saHost;
 
     GSettings gsProfile;
     GSettings gsShortcuts;
@@ -330,6 +343,8 @@ private:
 
         Box box = new Box(Orientation.VERTICAL, 0);
         add(box);
+        agentPollID = threadsAddTimeoutDelegate(COMPACT_POLL_MS, &pollAgent);
+        tilix.onAgentChange.connect(&onAgentChanged);
         // Create the title bar of the pane
         Widget titlePane = createTitlePane();
         box.add(titlePane);
@@ -382,6 +397,47 @@ private:
         }, ConnectFlags.AFTER);
         mbTitle.setMarginRight(10);
 
+        //Which Claude Code agent runs here
+        lblAgent = new Label("");
+        lblAgent.setEllipsize(PangoEllipsizeMode.END);
+        evAgent = new EventBox();
+        evAgent.add(lblAgent);
+        evAgent.getStyleContext().addClass("lintilix-agent-badge");
+        evAgent.addOnButtonPress(delegate(Event event, Widget) {
+            if (event.button.button != MouseButton.SECONDARY) return false;
+            GMenu menu = new GMenu();
+            menu.append(_("Compact Now"), getActionDetailedName(ACTION_PREFIX, ACTION_COMPACT_NOW));
+            menu.append(_("Edit Agent Colours…"), getActionDetailedName(ACTION_PREFIX, ACTION_AGENT_COLORS));
+            Popover popover = new Popover(evAgent, menu);
+            popover.popup();
+            return true;
+        });
+        lblAgent.show();
+        evAgent.setNoShowAll(true);
+        bTitle.packStart(evAgent, false, false, 4);
+
+        //Local shell or an SSH host
+        lblHost = new Label(_("Shell"));
+        lblHost.setEllipsize(PangoEllipsizeMode.END);
+        lblHost.setMaxWidthChars(28);
+        lblHost.setWidthChars(5);
+        Box bHost = new Box(Orientation.HORIZONTAL, 6);
+        bHost.add(lblHost);
+        bHost.add(new Image("pan-down-symbolic", IconSize.MENU));
+        hostMenu = new GMenu();
+        mbHost = new MenuButton();
+        mbHost.setRelief(ReliefStyle.NONE);
+        mbHost.setFocusOnClick(false);
+        mbHost.setTooltipText(_("Choose the local shell or an alias from ~/.ssh/config"));
+        mbHost.setUsePopover(false);
+        mbHost.setMenuModel(hostMenu);
+        mbHost.addOnButtonPress(delegate(Event e, Widget w) {
+            buildHostMenu();
+            return false;
+        });
+        mbHost.add(bHost);
+        bTitle.packStart(mbHost, false, false, 0);
+
         bTitle.packStart(mbTitle, false, false, 0);
 
         //Close Button
@@ -400,6 +456,19 @@ private:
         btnMaximize.setActionName(getActionDetailedName(ACTION_PREFIX, ACTION_MAXIMIZE));
         bTitle.packEnd(btnMaximize, false, false, 0);
 
+        //Split Buttons
+        Button btnSplitDown = new Button("tilix-add-vertical-symbolic", IconSize.MENU);
+        btnSplitDown.setTooltipText(_("Split down"));
+        btnSplitDown.addOnClicked(delegate(Button) { splitHere("add-down"); });
+        Button btnSplitRight = new Button("tilix-add-horizontal-symbolic", IconSize.MENU);
+        btnSplitRight.setTooltipText(_("Split right"));
+        btnSplitRight.addOnClicked(delegate(Button) { splitHere("add-right"); });
+        foreach (button; [btnSplitDown, btnSplitRight]) {
+            button.setRelief(ReliefStyle.NONE);
+            button.setFocusOnClick(false);
+            bTitle.packEnd(button, false, false, 0);
+        }
+
         //Synchronize Input Button
         tbSyncInput = new ToggleButton();
         tbSyncInput.setNoShowAll(true);
@@ -409,6 +478,12 @@ private:
         tbSyncInput.setFocusOnClick(false);
         tbSyncInput.setActionName(getActionDetailedName(ACTION_PREFIX, ACTION_SYNC_INPUT_OVERRIDE));
         bTitle.packEnd(tbSyncInput, false, false, 0);
+
+        //State of the SSH connection
+        lblHealth = new Label("");
+        lblHealth.setNoShowAll(true);
+        lblHealth.getStyleContext().addClass("lintilix-health");
+        bTitle.packEnd(lblHealth, false, false, 4);
 
         //Read Only Image
         imgReadOnly = new Image("changes-prevent-symbolic", IconSize.MENU);
@@ -669,6 +744,19 @@ private:
             sa.setState(new GVariant(autoCompact));
         }, null, new GVariant(autoCompact));
 
+        registerAction(group, ACTION_PREFIX, ACTION_AGENT_COLORS, null, delegate(GVariant, SimpleAction) {
+            AgentColorsDialog dialog = new AgentColorsDialog(cast(Window) getToplevel());
+            scope (exit) dialog.destroy();
+            if (dialog.edit()) tilix.onAgentChange.emit("");
+        });
+
+        //Switch between the local shell and an SSH host, an empty target is the shell
+        saHost = registerAction(group, ACTION_PREFIX, ACTION_SELECT_HOST, null, delegate(GVariant target, SimpleAction) {
+            size_t length;
+            string host = target.getString(length);
+            if (host != currentHost) switchHost(host);
+        }, new GVariantType("s"), new GVariant(""));
+
         //Compact the agent now
         registerAction(group, ACTION_PREFIX, ACTION_COMPACT_NOW, null, delegate(GVariant, SimpleAction) {
             AgentSession agent;
@@ -677,7 +765,8 @@ private:
                 return;
             }
             compactQueue.recordSent(MonoTime.currTime);
-            typeCompact();
+            typeLine("/compact");
+            noteCompact(_("/compact sent"));
         });
 
         //Open CWD in Browser
@@ -1050,6 +1139,18 @@ private:
         }, GConnectFlags.AFTER);
 
         vteHandlers ~= vte.addOnButtonPress(&onTerminalButtonPress);
+        vteHandlers ~= vte.addOnButtonRelease(delegate(Event event, Widget) {
+            if (pressedLink.match.length == 0 || event.button.button != MouseButton.PRIMARY) return false;
+            TerminalURLMatch link = pressedLink;
+            pressedLink.clear;
+            import std.math : abs;
+            // A drag selects text, only a plain click opens the link
+            if (vte !is null && abs(event.button.x - pressedX) < 4 && abs(event.button.y - pressedY) < 4) openURI(link);
+            return false;
+        });
+        vteHandlers ~= vte.addOnContentsChanged(delegate(VTE) {
+            if (currentHost.length > 0 && healthID == 0) healthID = threadsAddTimeoutDelegate(HEALTH_DELAY_MS, &readHealth);
+        });
         vteHandlers ~= vte.addOnKeyRelease(delegate(Event event, Widget widget) {
             if (vte is null) return false;
 
@@ -1071,6 +1172,13 @@ private:
         });
         vteHandlers ~= vte.addOnKeyPress(delegate(Event event, Widget widget) {
             if (vte is null) return false;
+
+            if (event.key.sendEvent != SendEvent.SYNC && (event.key.keyval == GdkKeysyms.GDK_v || event.key.keyval == GdkKeysyms.GDK_V)
+                && (event.key.state & (GdkModifierType.CONTROL_MASK | GdkModifierType.SHIFT_MASK | GdkModifierType.MOD1_MASK)) == GdkModifierType.CONTROL_MASK
+                && gsSettings.getBoolean(SETTINGS_CTRL_V_PASTE_KEY) && Clipboard.get(GDK_SELECTION_CLIPBOARD).waitIsTextAvailable()) {
+                paste(GDK_SELECTION_CLIPBOARD);
+                return true;
+            }
 
             if (event.key.keyval == GdkKeysyms.GDK_Return && checkVTEFeature(TerminalFeature.EVENT_SCREEN_CHANGED) && currentScreen == TerminalScreen.NORMAL) {
                 glong row, column;
@@ -1320,6 +1428,7 @@ private:
             trace("Showing titlebar");
             bTitle.setNoShowAll(false);
             bTitle.showAll();
+            updateTitleText();
         } else {
             trace("Hiding titlebar");
             bTitle.setNoShowAll(true);
@@ -1805,6 +1914,17 @@ private:
         trace("Exit code received is " ~ to!string(status));
         if (vte is null) return;
 
+        if (hostPending) {
+            hostPending = false;
+            startHost(nextHost);
+            return;
+        }
+        // Back to the local shell when a connection ends. The screen is kept so its last message can be read.
+        if (currentHost.length > 0) {
+            startHost("");
+            return;
+        }
+
         switch (gsProfile.getString(SETTINGS_PROFILE_EXIT_ACTION_KEY)) {
         case SETTINGS_PROFILE_EXIT_ACTION_RESTART_VALUE:
             spawnTerminalProcess(gst.initialCWD, _overrideCommand);
@@ -1984,9 +2104,21 @@ private:
                     dragBegin(list, GdkDragAction.MOVE, MouseButton.PRIMARY, event);
                     return true;
                 } else {
+                    pressedLink.clear;
+                    if (!(event.button.state & GdkModifierType.SHIFT_MASK) && isWebAddress(match.match)) {
+                        pressedLink = match;
+                        pressedX = event.button.x;
+                        pressedY = event.button.y;
+                    }
                     return false;
                 }
             case MouseButton.SECONDARY:
+                if (gsSettings.getBoolean(SETTINGS_RIGHT_CLICK_PASTE_KEY)
+                    && !(event.button.state & (GdkModifierType.SHIFT_MASK | GdkModifierType.CONTROL_MASK | GdkModifierType.MOD1_MASK))) {
+                    widget.grabFocus();
+                    paste(GDK_SELECTION_CLIPBOARD);
+                    return true;
+                }
                 trace("Enabling actions");
                 if (!(event.button.state & (GdkModifierType.SHIFT_MASK | GdkModifierType.CONTROL_MASK | GdkModifierType.MOD1_MASK)) && vte.onButtonPressEvent(event.button))
                     return true;
@@ -2096,6 +2228,7 @@ private:
         }
         try {
             tracef("Showing URI %s", uri);
+            if (isWebAddress(uri) && openInChrome(uri)) return;
             MountOperation.showUri(null, uri, Main.getCurrentEventTime());
         } catch (Exception e) {
             string message = format(_("Could not open match '%s'"), match.match);
@@ -2650,19 +2783,180 @@ private:
     // Whether "lintilix compact" is allowed in this pane
     bool autoCompact = false;
     AutoCompactQueue compactQueue;
-    uint compactPollID = 0;
     uint compactEnterID = 0;
 
     enum COMPACT_POLL_MS = 3000;
     // Claude Code treats text and Enter arriving in one burst as a paste, so Enter follows after a pause
     enum COMPACT_ENTER_DELAY_MS = 300;
 
+    // Agent state, refreshed while the terminal is open
+    AgentSession agentInfo;
+    bool hasAgent = false;
+    uint agentPollID = 0;
+    string compactNote;
+
+    // SSH host switching and health
+    enum HEALTH_DELAY_MS = 200;
+    bool hostPending = false;
+    string nextHost;
+    uint killID = 0;
+    uint healthID = 0;
+    SshHealth health;
+
+    // A link the primary button went down on
+    TerminalURLMatch pressedLink;
+    double pressedX, pressedY;
+
+    void splitHere(string direction) {
+        focusTerminal();
+        tilix.executeAction(uuid, "session-" ~ direction);
+    }
+
+    @property string currentHost() {
+        return sshHost(_overrideCommand);
+    }
+
+    /// The badge or the host says it already, so leave the room in the title bar to them
+    void updateTitleText() {
+        lblTitle.setVisible(!hasAgent && currentHost.length == 0);
+        lblHost.setVisible(!hasAgent || currentHost.length > 0);
+    }
+
+    void buildHostMenu() {
+        import std.path : dirName;
+        void add(string label, string host) {
+            GMenuItem item = new GMenuItem(label.replace("_", "__"), null);
+            item.setActionAndTargetValue(getActionDetailedName(ACTION_PREFIX, ACTION_SELECT_HOST), new GVariant(host));
+            hostMenu.appendItem(item);
+        }
+        hostMenu.removeAll();
+        add(_("Shell"), "");
+        string[] hosts = listSshHosts(userSshConfigPath, dirName(userSshConfigPath));
+        string current = currentHost;
+        if (current.length > 0 && !hosts.canFind(current)) hosts ~= current;
+        import std.algorithm : sort;
+        hosts.sort!((a, b) => icmp(a, b) < 0);
+        foreach (host; hosts) add("SSH · " ~ host, host);
+    }
+
+    void updateHostLabel() {
+        string host = currentHost;
+        lblHost.setText(host.length > 0 ? "SSH · " ~ host : _("Shell"));
+        saHost.setState(new GVariant(host is null ? "" : host));
+        updateTitleText();
+        if (host.length > 0) showHealth(SshHealth.CONNECTING);
+        else lblHealth.hide();
+    }
+
     /**
-     * Types /compact into this terminal only, never into synchronized ones.
+     * Ends what runs here and starts a connection to the host, or the local shell when it is empty.
      */
-    void typeCompact() {
+    void switchHost(string host) {
+        if (compactQueue.isQueued) compactQueue.cancel();
+        nextHost = host;
+        if (gpid <= 0) {
+            startHost(host);
+            return;
+        }
+        hostPending = true;
+        kill(gpid, SIGHUP);
+        // Something that ignores the hangup is ended the hard way
+        if (killID == 0) killID = threadsAddTimeoutDelegate(2000, &forceSwitch);
+    }
+
+    bool forceSwitch() {
+        killID = 0;
+        if (hostPending && gpid > 0) kill(gpid, SIGKILL);
+        return false;
+    }
+
+    void startHost(string host) {
+        if (host.length > 0) vte.reset(true, true);
+        else vte.feed("\r\n");
+        _overrideCommand = host.length > 0 ? sshCommand(host) : null;
+        _overrideTitle = host;
+        autoCompact = false;
+        (cast(SimpleAction) sagTerminalActions.lookup(ACTION_AUTO_COMPACT)).setState(new GVariant(false));
+        spawnTerminalProcess(Util.getHomeDir(), _overrideCommand);
+        updateDisplayText();
+    }
+
+    bool readHealth() {
+        healthID = 0;
+        if (vte is null || currentHost.length == 0) return false;
+        import vte.c.functions : vte_terminal_get_text;
+        import glib.c.functions : g_free;
+        char* text = vte_terminal_get_text(vte.getTerminalStruct(), null, null, null);
+        scope (exit) g_free(text);
+        showHealth(readSshHealth(fromStringz(text).idup, health));
+        return false;
+    }
+
+    void showHealth(SshHealth value) {
+        health = value;
+        string text, tooltip, style;
+        final switch (value) {
+            case SshHealth.CONNECTING:
+                text = _("● Connecting"); tooltip = _("Starting SSH and waiting for remote output"); style = "waiting"; break;
+            case SshHealth.AUTHENTICATING:
+                text = _("● Authenticating"); tooltip = _("SSH is waiting for authentication"); style = "waiting"; break;
+            case SshHealth.CONNECTED:
+                text = _("● Connected"); tooltip = _("SSH is active and remote output was received"); style = "good"; break;
+            case SshHealth.FAILED:
+                text = _("● Connection error"); tooltip = _("SSH reported a connection or authentication error"); style = "bad"; break;
+        }
+        lblHealth.setText(text);
+        lblHealth.setTooltipText(tooltip);
+        foreach (name; ["waiting", "good", "bad"]) lblHealth.getStyleContext().removeClass(name);
+        lblHealth.getStyleContext().addClass(style);
+        lblHealth.show();
+    }
+
+    void noteCompact(string text) {
+        import std.datetime : Clock;
+        auto now = Clock.currTime();
+        compactNote = format("%s %02d:%02d", text, now.hour, now.minute);
+        updateAgentBadge();
+        tilix.onStatusNote.emit(uuid, (hasAgent ? agentInfo.name : title) ~ ": " ~ compactNote);
+    }
+
+    void onAgentChanged(string changed) {
+        if (changed.length == 0) updateAgentBadge();
+    }
+
+    void updateAgentBadge() {
+        if (!hasAgent) {
+            evAgent.hide();
+            return;
+        }
+        string[string] roles = loadRoles(rolesPath);
+        string* role = agentInfo.name.toLower() in roles;
+        AgentRoleKind kind = classifyRole(role is null ? null : *role);
+        string label = role is null ? agentInfo.name : agentInfo.name ~ " · " ~ (cast(string) kind).toLower();
+        string tooltip = agentInfo.name ~ "\n" ~ (role is null ? _("no role set in agent-roles.json") : *role)
+            ~ "\n" ~ _("status: ") ~ (agentInfo.status.length > 0 ? agentInfo.status : _("unknown"));
+        if (compactNote.length > 0) tooltip ~= "\n" ~ compactNote;
+        string color = loadColors(colorsPath)[kind];
+        if (agentWaiting) {
+            label = "! " ~ label ~ " · " ~ _("needs you");
+            tooltip ~= "\n" ~ _("waiting for: ") ~ (agentInfo.waitingFor.length > 0 ? agentInfo.waitingFor : _("you"));
+            color = "#FFFFFF";
+            evAgent.getStyleContext().addClass("waiting");
+        } else {
+            label = (icmp(agentInfo.status, "busy") == 0 ? "● " : "○ ") ~ label;
+            evAgent.getStyleContext().removeClass("waiting");
+        }
+        lblAgent.setMarkup("<span weight=\"bold\" foreground=\"" ~ color ~ "\">" ~ SimpleXML.markupEscapeText(label, label.length) ~ "</span>");
+        evAgent.setTooltipText(tooltip);
+        evAgent.show();
+    }
+
+    /**
+     * Types a line into this terminal only, never into synchronized ones, and submits it.
+     */
+    public void typeLine(string text) {
         if (vte is null || compactEnterID > 0) return;
-        feedChild("/compact", true);
+        feedChild(text, true);
         compactEnterID = threadsAddTimeoutDelegate(COMPACT_ENTER_DELAY_MS, delegate() {
             compactEnterID = 0;
             if (vte !is null) feedChild("\r", true);
@@ -2670,24 +2964,48 @@ private:
         });
     }
 
+    /// The status of the agent in this terminal, null when there is none
+    public @property string agentStatus() {
+        if (!hasAgent) return null;
+        return agentInfo.status.length > 0 ? agentInfo.status : "unknown";
+    }
+
+    public @property bool agentWaiting() {
+        return hasAgent && isWaitingStatus(agentInfo.status);
+    }
+
     /**
-     * Checks the agent while a compact is queued. Returns false once there is nothing left to wait for.
+     * Looks up the agent in this terminal and sends a queued compact when its time has come.
      */
-    bool pollCompact() {
-        AgentSession agent;
-        string status = findAgent(gpid, agent) ? agent.status : null;
-        if (!autoCompact) compactQueue.cancel();
-        if (compactQueue.observe(status, MonoTime.currTime) == CompactDecision.SEND) typeCompact();
-        if (compactQueue.isQueued) return true;
-        compactPollID = 0;
-        return false;
+    bool pollAgent() {
+        if (vte is null) return false;
+        AgentSession found;
+        bool any = findAgent(gpid, found);
+        if (any != hasAgent || found != agentInfo) {
+            hasAgent = any;
+            agentInfo = found;
+            updateAgentBadge();
+            updateTitleText();
+            tilix.onAgentChange.emit(uuid);
+        }
+        if (compactQueue.isQueued) {
+            if (!autoCompact) compactQueue.cancel();
+            if (compactQueue.observe(any ? found.status : null, MonoTime.currTime) == CompactDecision.SEND) {
+                typeLine("/compact");
+                noteCompact(_("/compact sent"));
+            } else if (!compactQueue.isQueued) {
+                noteCompact(_("auto-compact dropped"));
+            }
+        }
+        return true;
     }
 
     void stopCompactTimers() {
-        if (compactPollID > 0) g_source_remove(compactPollID);
-        if (compactEnterID > 0) g_source_remove(compactEnterID);
-        compactPollID = 0;
-        compactEnterID = 0;
+        foreach (id; [&agentPollID, &compactEnterID, &killID, &healthID]) {
+            if (*id > 0) g_source_remove(*id);
+            *id = 0;
+        }
+        tilix.onAgentChange.disconnect(&onAgentChanged);
     }
 
     void feedChild(string text, bool ignoreCommit) {
@@ -2860,6 +3178,7 @@ private:
             outputError(msg, workingDir, args, envv);
             showInfoBarMessage(msg);
         }
+        updateHostLabel();
         vte.grabFocus();
     }
 
@@ -3968,7 +4287,7 @@ public:
         if (!autoCompact) return RemoteResponse(RemoteExitCode.REFUSED, "auto-compact is off for this agent");
         final switch (compactQueue.request(MonoTime.currTime)) {
             case CompactRequestOutcome.QUEUED:
-                if (compactPollID == 0) compactPollID = threadsAddTimeoutDelegate(COMPACT_POLL_MS, &pollCompact);
+                noteCompact(_("auto-compact queued"));
                 return RemoteResponse(RemoteExitCode.OK,
                     format("compact queued; it is sent after the agent has been idle for %d s", COMPACT_IDLE_DELAY.total!"seconds"));
             case CompactRequestOutcome.ALREADY_QUEUED:
@@ -4172,6 +4491,7 @@ public:
         if (_overrideCommand.length > 0) {
             value[NODE_OVERRIDE_CMD] = JSONValue(_overrideCommand);
         }
+        if (autoCompact) value[NODE_AUTO_COMPACT] = JSONValue(true);
         value[NODE_READONLY] = JSONValue(!vte.getInputEnabled());
         value[NODE_SYNCHRONIZED_INPUT] = JSONValue(_synchronizeInputOverride);
         return value;
@@ -4186,6 +4506,10 @@ public:
         }
         if (NODE_OVERRIDE_CMD in value) {
             _overrideCommand = value[NODE_OVERRIDE_CMD].str();
+        }
+        if (NODE_AUTO_COMPACT in value) {
+            autoCompact = value[NODE_AUTO_COMPACT].type == JSONType.true_;
+            (cast(SimpleAction) sagTerminalActions.lookup(ACTION_AUTO_COMPACT)).setState(new GVariant(autoCompact));
         }
         if (NODE_READONLY in value) {
             vte.setInputEnabled(value[NODE_READONLY].type == JSONType.false_);
@@ -4753,6 +5077,7 @@ private:
     enum NODE_BADGE = "badge";
     enum NODE_TITLE = "title";
     enum NODE_READONLY = "readOnly";
+    enum NODE_AUTO_COMPACT = "autoCompact";
     enum NODE_SYNCHRONIZED_INPUT = "synchronizedInput";
 
 /**

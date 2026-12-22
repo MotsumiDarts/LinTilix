@@ -664,7 +664,7 @@ private:
         }
     }
 
-    Widget executeAction(string terminalUUID, string action) {
+    public Widget executeAction(string terminalUUID, string action) {
         trace("Executing action " ~ action);
         string prefix;
         string actionName;
@@ -971,4 +971,10 @@ public:
     * this instead
     */
     GenericEvent!() onThemeChange;
+
+    /// The agent in a terminal changed state, with the terminal's UUID
+    GenericEvent!(string) onAgentChange;
+
+    /// A terminal has something to say in the status bar: its UUID and the text
+    GenericEvent!(string, string) onStatusNote;
 }

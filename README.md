@@ -4,6 +4,9 @@ LinTilix is a fork of [Tilix](https://github.com/gnunn1/tilix) that is being ada
 [WinTilix](https://github.com/buffalo-analytics/WinTilix). It has its own application ID, settings and
 binary (`lintilix`), so it installs beside Tilix. Most of the new code is written with Claude.
 
+LinTilix has the features of WinTilix: agent groups, SSH clusters, an SSH config editor and auto-compact.
+See [PARITY.md](PARITY.md) for what was checked and what differs.
+
 **Pane commands** (run inside a LinTilix terminal, they act on that terminal and its tab only):
 
 | Command | Action |

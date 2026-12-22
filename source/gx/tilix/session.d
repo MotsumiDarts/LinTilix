@@ -1240,6 +1240,22 @@ public:
     /**
      * Unique and immutable session ID
      */
+    /// Opened from an agent group: closing it can first ask the agents to stop and save
+    bool isAgentGroup = false;
+
+    @property Terminal[] allTerminals() {
+        return terminals.dup;
+    }
+
+    /// How many agents in this session are waiting for the user
+    @property size_t waitingCount() {
+        size_t count;
+        foreach (terminal; terminals) {
+            if (terminal.agentWaiting) count++;
+        }
+        return count;
+    }
+
     @property string uuid() {
         return _sessionUUID;
     }

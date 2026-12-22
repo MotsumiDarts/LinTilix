@@ -25,6 +25,7 @@ import gx.gtk.vte;
 import gx.tilix.application;
 import gx.tilix.cmdparams;
 import gx.tilix.constants;
+import gx.tilix.debuglog;
 import gx.tilix.remote;
 
 int main(string[] args) {
@@ -37,6 +38,9 @@ int main(string[] args) {
         return runRemoteCommand(args[1 .. $]);
     }
 
+    static if (!USE_FILE_LOGGING) {
+        sharedLog = new shared DebugLogger();
+    }
     bool newProcess = false;
     string group;
 
@@ -164,6 +168,7 @@ int main(string[] args) {
         return 1;
     }
 
+    logInfo("Starting " ~ APPLICATION_NAME ~ " " ~ APPLICATION_VERSION);
     trace("Creating app");
     auto tilixApp = new Tilix(newProcess, group);
     int result;
@@ -175,6 +180,12 @@ int main(string[] args) {
     catch (Exception e) {
         error(_("Unexpected exception occurred"));
         error(_("Error: ") ~ e.msg);
+        try {
+            error("Debug report saved in " ~ writeReport(formatReport("Exception: " ~ e.toString(), "The application stopped")));
+        } catch (Exception failed) {
+            error(failed.msg);
+        }
+        result = 1;
     }
     return result;
 }

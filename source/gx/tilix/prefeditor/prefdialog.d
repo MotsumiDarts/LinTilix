@@ -1628,6 +1628,14 @@ private:
         CheckButton cbCopyOnSelect = new CheckButton(_("Automatically copy text to clipboard when selecting"));
         bh.bind(SETTINGS_COPY_ON_SELECT_KEY, cbCopyOnSelect, "active", GSettingsBindFlags.DEFAULT);
         add(cbCopyOnSelect);
+
+        CheckButton cbRightClickPaste = new CheckButton(_("Paste with the right mouse button (Shift+right click shows the menu)"));
+        bh.bind(SETTINGS_RIGHT_CLICK_PASTE_KEY, cbRightClickPaste, "active", GSettingsBindFlags.DEFAULT);
+        add(cbRightClickPaste);
+
+        CheckButton cbCtrlVPaste = new CheckButton(_("Paste text with Ctrl+V"));
+        bh.bind(SETTINGS_CTRL_V_PASTE_KEY, cbCtrlVPaste, "active", GSettingsBindFlags.DEFAULT);
+        add(cbCtrlVPaste);
     }
 
 public:

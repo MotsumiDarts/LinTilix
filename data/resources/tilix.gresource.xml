@@ -17,6 +17,12 @@
     <file>css/tilix.Arc.scrollbar.css</file>
     <file>css/tilix.Arc-Dark.scrollbar.css</file>
     <file>css/tilix.Arc-Darker.scrollbar.css</file>
+    <file compressed="true">agent-templates/mechanical-mechatronic-engineering-core.json</file>
+    <file compressed="true">agent-templates/mechanical-mechatronic-engineering.json</file>
+    <file compressed="true">agent-templates/scientific-veterinary-review-core.json</file>
+    <file compressed="true">agent-templates/scientific-veterinary-review.json</file>
+    <file compressed="true">agent-templates/software-dev-team-core.json</file>
+    <file compressed="true">agent-templates/software-dev-team.json</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/shortcuts.ui</file>
   </gresource>
 </gresources>

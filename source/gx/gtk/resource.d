@@ -35,10 +35,24 @@ enum ProviderPriority : uint {
 }
 
 /**
+ * The folders to look in for the program's data files. The share folder next to the program
+ * comes first, so an install in ~/.local finds its own files.
+ */
+string[] getDataDirs() {
+    import std.algorithm : canFind;
+    string[] result;
+    foreach (path; [buildPath(dirName(dirName(thisExePath())), "share"), Util.getUserDataDir()] ~ Util.getSystemDataDirs()) {
+        string folder = buildNormalizedPath(path);
+        if (!result.canFind(folder)) result ~= folder;
+    }
+    return result;
+}
+
+/**
  * Find and optionally register a resource
  */
 Resource findResource(string resourcePath, bool register = true) {
-    foreach (path; Util.getSystemDataDirs()) {
+    foreach (path; getDataDirs()) {
         auto fullpath = buildPath(path, resourcePath);
         trace("looking for resource " ~ fullpath);
         if (exists(fullpath)) {

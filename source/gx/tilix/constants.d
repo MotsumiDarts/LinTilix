@@ -66,7 +66,9 @@ enum APPLICATION_ID = "vet.buffalo.LinTilix";
 
 // Application values used in About Dialog
 enum APPLICATION_NAME = "LinTilix";
-enum APPLICATION_VERSION = "1.9.7";
+enum APPLICATION_VERSION = "0.1.0";
+// The GitHub project for updates and debug reports
+enum APPLICATION_REPOSITORY = "MotsumiDarts/tilix";
 enum APPLICATION_AUTHOR = "Gerald Nunn";
 enum APPLICATION_COPYRIGHT = "Copyright \xc2\xa9 2020 " ~ APPLICATION_AUTHOR;
 enum APPLICATION_COMMENTS = N_("A VTE based terminal emulator for Linux");

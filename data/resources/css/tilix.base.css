@@ -170,3 +170,41 @@ revealer.right > scrolledwindow {
 .tilix-error {
     color: @error_color;
 }
+
+/* LinTilix: agent badge, SSH state, toolbar and status bar */
+.lintilix-agent-badge {
+    border-radius: 9px;
+    padding: 1px 8px;
+    background-color: alpha(@theme_fg_color, 0.12);
+}
+
+.lintilix-agent-badge.waiting,
+.lintilix-waiting-count {
+    color: white;
+    background-color: #d32f2f;
+}
+
+.lintilix-waiting-count {
+    border-radius: 9px;
+    padding: 0 6px;
+    font-weight: bold;
+    font-size: 85%;
+}
+
+.lintilix-health {
+    border-radius: 9px;
+    padding: 1px 7px;
+    font-size: 90%;
+}
+
+.lintilix-health.waiting { color: #ffd166; background-color: #4a3d1d; }
+.lintilix-health.good { color: #7ee787; background-color: #193c25; }
+.lintilix-health.bad { color: #ff8a8a; background-color: #4a2020; }
+
+.lintilix-toolbar { padding: 4px 6px; }
+
+.lintilix-toolbar button { padding: 2px 10px; }
+
+.lintilix-status { padding: 2px 8px; font-size: 90%; }
+
+.terminal-titlebar button { padding: 0 4px; min-width: 18px; }

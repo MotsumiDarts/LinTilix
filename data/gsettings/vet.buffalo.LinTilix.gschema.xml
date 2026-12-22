@@ -203,7 +203,7 @@
       <description>If true, a prompt is shown confirming the deletion of a profile.</description>
     </key>
     <key name="session-name" type="s">
-      <default>'${title}'</default>
+      <default>'Shell'</default>
       <summary>The default name to use for a session</summary>
       <description>The default name of the session, terminal variables can be used in which case the active terminal resolves the variables.</description>
     </key>
@@ -228,7 +228,7 @@
       <description>If true, splitters between terminals use a wide handle. Only supported in GTK 2.16 and later.</description>
     </key>
     <key name="close-with-last-session" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Whether the window should close when the last session is closed</summary>
       <description>If false, when the last session is closed, a new session is opened.</description>
     </key>
@@ -239,7 +239,7 @@
     </key>
     <!-- Dark Theme -->
     <key name="theme-variant" enum="vet.buffalo.LinTilix.ThemeVariant">
-      <default>'system'</default>
+      <default>'dark'</default>
       <summary>Which theme variant to use</summary>
     </key>
     <!-- Second Instance Options -->
@@ -298,8 +298,18 @@
       <summary>Use the advanced paste as the default paste</summary>
       <description>If true, the advanced paste dialog is always used when paste is activated.</description>
     </key>
+    <key name="right-click-paste" type="b">
+      <default>true</default>
+      <summary>Paste with the right mouse button</summary>
+      <description>If true, a right click pastes the clipboard and Shift or Ctrl with a right click shows the menu.</description>
+    </key>
+    <key name="ctrl-v-paste" type="b">
+      <default>true</default>
+      <summary>Paste text with Ctrl+V</summary>
+      <description>If true, Ctrl+V pastes when the clipboard has text. Otherwise the key goes to the program in the terminal.</description>
+    </key>
     <key name="copy-on-select" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Automatically copy selected text to clipboard</summary>
       <description>If true, when text is selected in the terminal it is automatically copied to the clipboard.</description>
     </key>
@@ -523,7 +533,7 @@
     </key>
 
     <key name="use-tabs" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>When true tabs are shown instead of the sidebar</summary>
       <description>If true, notebook tabs are used instead of the sidebar as the UI metaphor for sessions.</description>
     </key>
@@ -568,13 +578,13 @@
     </key>
     <key name="default-size-columns" type="i">
       <range min="16" max="511" />
-      <default>80</default>
+      <default>140</default>
       <summary>Default number of columns</summary>
       <description>Number of columns in newly created terminal windows. Has no effect if use_custom_default_size is not enabled.</description>
     </key>
     <key name="default-size-rows" type="i">
       <range min="4" max="511" />
-      <default>24</default>
+      <default>32</default>
       <summary>Default number of rows</summary>
       <description>Number of rows in newly created terminal windows. Has no effect if use_custom_default_size is not enabled.</description>
     </key>
@@ -649,27 +659,27 @@
     </key>
     <!-- Colors -->
     <key name="foreground-color" type="s">
-      <default>'#00FF00'</default>
+      <default>'#E0E0E0'</default>
       <summary>Default color of text in the terminal</summary>
       <description>Default color of text in the terminal, as a color specification (can be HTML-style hex digits, or a color name such as "red").</description>
     </key>
     <key name="background-color" type="s">
-      <default>'#000000'</default>
+      <default>'#1C1C1C'</default>
       <summary>Default color of terminal background</summary>
       <description>Default color of terminal background, as a color specification (can be HTML-style hex digits, or a color name such as "red").</description>
     </key>
     <key name="cursor-colors-set" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Whether to use custom cursor colors</summary>
       <description>If true, use the cursor colors from the profile.</description>
     </key>
     <key name="cursor-background-color" type="s">
-      <default>'#000000'</default>
+      <default>'#4ECDC4'</default>
       <summary>Cursor background color</summary>
       <description>Custom color of the background of the terminal's cursor, as a color specification (can be HTML-style hex digits, or a color name such as "red"). This is ignored if cursor-colors-set is false.</description>
     </key>
     <key name="cursor-foreground-color" type="s">
-      <default>'#ffffff'</default>
+      <default>'#1C1C1C'</default>
       <summary>Cursor foreground colour</summary>
       <description>Custom color for the foreground of the text character at the terminal's cursor position, as a color specification (can be HTML-style hex digits, or a color name such as "red"). This is ignored if cursor-colors-set is false.</description>
     </key>
@@ -708,7 +718,7 @@
       <summary>Palette for terminal applications</summary>
     </key>
     <key name="use-theme-colors" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Whether to use the colors from the theme for the terminal widget</summary>
     </key>
     <!-- Scroll Options -->
@@ -941,7 +951,7 @@
       <summary>Keyboard shortcut to create a new window</summary>
     </key>
     <key name="app-new-session" type="s">
-      <default>'&lt;Shift&gt;&lt;Ctrl&gt;T'</default>
+      <default>'disabled'</default>
       <summary>Keyboard shortcut to create a new session</summary>
     </key>
     <key name="app-preferences" type="s">
@@ -953,7 +963,7 @@
       <summary>Keyboard shortcut to show shortcuts</summary>
     </key>
     <key name="session-synchronize-input" type="s">
-      <default>'disabled'</default>
+      <default>'&lt;Shift&gt;&lt;Ctrl&gt;i'</default>
       <summary>Keyboard shortcut to synchronize input for the session</summary>
     </key>
     <key name="session-close" type="s">
@@ -965,7 +975,7 @@
       <summary>Keyboard shortcut to change the name of the session</summary>
     </key>
     <key name="session-open" type="s">
-      <default>'&lt;Shift&gt;&lt;Ctrl&gt;o'</default>
+      <default>'disabled'</default>
       <summary>Keyboard shortcut to open a previously saved session</summary>
     </key>
     <key name="session-save" type="s">
@@ -1049,12 +1059,16 @@
       <summary>Keyboard shortcut to resize terminal right</summary>
     </key>
     <key name="session-add-right" type="s">
-      <default>'&lt;Ctrl&gt;&lt;Alt&gt;r'</default>
+      <default>'&lt;Shift&gt;&lt;Ctrl&gt;e'</default>
       <summary>Keyboard shortcut to add new terminal right</summary>
     </key>
     <key name="session-add-down" type="s">
-      <default>'&lt;Ctrl&gt;&lt;Alt&gt;d'</default>
+      <default>'&lt;Shift&gt;&lt;Ctrl&gt;o'</default>
       <summary>Keyboard shortcut to add new terminal down</summary>
+    </key>
+    <key name="session-new-shell" type="s">
+      <default>'&lt;Shift&gt;&lt;Ctrl&gt;t'</default>
+      <summary>Keyboard shortcut to open a new shell to the right</summary>
     </key>
     <key name="session-add-auto" type="s">
       <default>'&lt;Ctrl&gt;&lt;Alt&gt;a'</default>
@@ -1105,11 +1119,11 @@
       <summary>Keyboard shortcut to switch to session 9</summary>
     </key>
     <key name="win-switch-to-next-session" type="s">
-      <default>'&lt;Ctrl&gt;Page_Down'</default>
+      <default>'&lt;Ctrl&gt;Tab'</default>
       <summary>Keyboard shortcut to switch to the next session</summary>
     </key>
     <key name="win-switch-to-previous-session" type="s">
-      <default>'&lt;Ctrl&gt;Page_Up'</default>
+      <default>'&lt;Ctrl&gt;&lt;Shift&gt;Tab'</default>
       <summary>Keyboard shortcut to switch to the previous session</summary>
     </key>
     <key name="win-reorder-previous-session" type="s">
@@ -1126,11 +1140,11 @@
     </key>
     <!-- Can't use accelerators with tab, may need to hardwire this in VTE -->
     <key name="session-switch-to-next-terminal" type="s">
-      <default>'&lt;Ctrl&gt;Tab'</default>
+      <default>'&lt;Ctrl&gt;Page_Down'</default>
       <summary>Keyboard shortcut to switch to the next terminal</summary>
     </key>
     <key name="session-switch-to-previous-terminal" type="s">
-      <default>'&lt;Ctrl&gt;&lt;Shift&gt;Tab'</default>
+      <default>'&lt;Ctrl&gt;Page_Up'</default>
       <summary>Keyboard shortcut to switch to the previous terminal</summary>
     </key>
     <key name="terminal-find" type="s">

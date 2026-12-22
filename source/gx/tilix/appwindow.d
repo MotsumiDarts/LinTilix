@@ -7,6 +7,7 @@ module gx.tilix.appwindow;
 import core.memory;
 
 import std.algorithm;
+import std.array;
 import std.conv;
 import std.experimental.logger;
 import std.file;
@@ -106,6 +107,18 @@ import gx.tilix.customtitle;
 import gx.tilix.prefeditor.titleeditor;
 import gx.tilix.preferences;
 import gx.tilix.session;
+import gx.tilix.sessionlayout;
+import gx.tilix.agents.group;
+import gx.tilix.agents.groupclose;
+import gx.tilix.agents.groupdialog;
+import gx.tilix.agents.role;
+import gx.tilix.debugdialog;
+import gx.tilix.debuglog;
+import gx.tilix.updatedialog;
+import gx.tilix.updates : runInBackground;
+import gx.tilix.ssh.cluster;
+import gx.tilix.ssh.clusterdialog;
+import gx.tilix.ssh.configdialog;
 import gx.tilix.sidebar;
 
 /**
@@ -140,6 +153,12 @@ private:
     enum ACTION_SESSION_SAVE_AS = "save-as";
     enum ACTION_SESSION_OPEN = "open";
     enum ACTION_SESSION_SYNC_INPUT = "synchronize-input";
+    enum ACTION_WIN_SSH_CLUSTERS = "ssh-clusters";
+    enum ACTION_WIN_SSH_CONFIG = "ssh-config";
+    enum ACTION_WIN_AGENT_GROUP = "agent-group";
+    enum ACTION_WIN_DEBUG_REPORT = "debug-report";
+    enum ACTION_WIN_UPDATES = "updates";
+    enum ACTION_SESSION_NEW_SHELL = "new-shell";
     enum ACTION_WIN_SESSION_X = "switch-to-session-";
     enum ACTION_WIN_SIDEBAR = "view-sidebar";
     enum ACTION_WIN_SESSIONSWITCHER = "view-session-switcher";
@@ -239,6 +258,13 @@ private:
             nb.setGroupName("tilix");
             nb.addOnCreateWindow(&onCreateWindow);
             nb.setCanFocus(false);
+            Button btnTab = new Button("tab-new-symbolic", IconSize.MENU);
+            btnTab.setRelief(ReliefStyle.NONE);
+            btnTab.setFocusOnClick(false);
+            btnTab.setTooltipText(_("New shell tab"));
+            btnTab.addOnClicked(delegate(Button) { createSession(); });
+            btnTab.showAll();
+            nb.setActionWidget(btnTab, PackType.END);
         }
         nb.addOnPageAdded(&onPageAdded);
         nb.addOnPageRemoved(&onPageRemoved);
@@ -292,8 +318,10 @@ private:
             hb.getStyleContext().addClass("tilix-embedded-headerbar");
             Box box = new Box(Orientation.VERTICAL, 0);
             box.add(hb);
+            box.add(createToolbar());
             if (overlay !is null) box.add(overlay);
             else box.add(nb);
+            box.add(createStatusBar());
             if (isQuake()) {
                 box.getStyleContext().addClass("tilix-quake-frame");
             }
@@ -303,9 +331,252 @@ private:
             this.setTitlebar(hb);
             hb.setShowCloseButton(true);
             hb.setTitle(_(APPLICATION_NAME));
-            if (overlay !is null) add(overlay);
-            else add(nb);
+            Box box = new Box(Orientation.VERTICAL, 0);
+            box.add(createToolbar());
+            if (overlay !is null) box.add(overlay);
+            else box.add(nb);
+            box.add(createStatusBar());
+            add(box);
         }
+    }
+
+    /**
+     * The buttons WinTilix has above its tabs
+     */
+    Widget createToolbar() {
+        Box bar = new Box(Orientation.HORIZONTAL, 6);
+        bar.getStyleContext().addClass("lintilix-toolbar");
+        void add(string label, string tooltip, string action, bool atEnd) {
+            Button button = new Button(label);
+            button.setFocusOnClick(false);
+            button.setTooltipText(tooltip);
+            button.setActionName(action);
+            if (atEnd) bar.packEnd(button, false, false, 0);
+            else bar.packStart(button, false, false, 0);
+            if (action == getActionDetailedName("win", ACTION_WIN_UPDATES)) btnUpdates = button;
+        }
+        add(_("Split →"), _("Split right"), getActionDetailedName(ACTION_PREFIX, ACTION_SESSION_ADD_RIGHT), false);
+        add(_("Split ↓"), _("Split down"), getActionDetailedName(ACTION_PREFIX, ACTION_SESSION_ADD_DOWN), false);
+        add(_("New shell"), _("New shell to the right"), getActionDetailedName(ACTION_PREFIX, ACTION_SESSION_NEW_SHELL), false);
+        Button btnClose = new Button(_("Close pane"));
+        btnClose.setFocusOnClick(false);
+        btnClose.addOnClicked(delegate(Button) {
+            string uuid = getActiveTerminalUUID();
+            if (uuid.length > 0) tilix.executeAction(uuid, "terminal-close");
+        });
+        bar.packStart(btnClose, false, false, 0);
+
+        add(_("Check for updates"), _("Check the latest LinTilix release on GitHub"), getActionDetailedName("win", ACTION_WIN_UPDATES), true);
+        add(_("Send debug report…"), _("Save a local debug report and open a GitHub issue"), getActionDetailedName("win", ACTION_WIN_DEBUG_REPORT), true);
+        add(_("Edit SSH config…"), _("Edit ~/.ssh/config and included config files"), getActionDetailedName("win", ACTION_WIN_SSH_CONFIG), true);
+        add(_("SSH clusters…"), _("Open one terminal per host, with synchronized input"), getActionDetailedName("win", ACTION_WIN_SSH_CLUSTERS), true);
+        add(_("Open Claude Dev Group…"), _("Start several Claude Code agents at once, one tile each, with a role and model per agent"), getActionDetailedName("win", ACTION_WIN_AGENT_GROUP), true);
+        ToggleButton tbSync = new ToggleButton(_("Synchronize input"));
+        tbSync.setFocusOnClick(false);
+        tbSync.setTooltipText(_("Type once, send to every terminal in the current tab that has the keyboard icon enabled"));
+        tbSync.setActionName(getActionDetailedName(ACTION_PREFIX, ACTION_SESSION_SYNC_INPUT));
+        bar.packEnd(tbSync, false, false, 0);
+
+        // Keeps the buttons from deciding how narrow the window can be
+        ScrolledWindow sw = new ScrolledWindow(bar);
+        sw.setPolicy(PolicyType.EXTERNAL, PolicyType.NEVER);
+        sw.showAll();
+        sw.setNoShowAll(true);
+        sw.setVisible(!isQuake() && !hideToolbar());
+        return sw;
+    }
+
+    Widget createStatusBar() {
+        lblStatus = new Label(_("Ctrl+Shift+E split right · Ctrl+Shift+O split down · Ctrl+Shift+I sync input · Ctrl+Tab switch tab"));
+        lblStatus.setXalign(0);
+        lblStatus.setEllipsize(PangoEllipsizeMode.END);
+        lblStatus.getStyleContext().addClass("lintilix-status");
+        lblStatus.getStyleContext().addClass("dim-label");
+        lblStatus.setNoShowAll(true);
+        lblStatus.setVisible(!isQuake() && !hideToolbar());
+        return lblStatus;
+    }
+
+    Label lblStatus;
+    Button btnUpdates;
+    uint updatePollID;
+    GroupShutdownRun[string] shutdowns;
+
+    void showStatus(string text) {
+        if (lblStatus !is null) lblStatus.setText(text);
+    }
+
+    void checkUpdates() {
+        updateChecker.check(false, delegate(string problem) {
+            if (problem is null && !_destroyed) showUpdate();
+        });
+    }
+
+    void showUpdate() {
+        if (!updateChecker.hasResult) return;
+        if (!updateChecker.last.available) {
+            btnUpdates.setLabel(_("Check for updates"));
+            return;
+        }
+        btnUpdates.setLabel(format(_("Update to %s"), updateChecker.last.latestVersion));
+        showStatus(format(_("LinTilix %s is available. Use the update button to install it."), updateChecker.last.latestVersion));
+    }
+
+    void onAgentChange(string terminalUUID) {
+        if (!useTabs) return;
+        foreach (session; getSessions()) {
+            SessionTabLabel label = cast(SessionTabLabel) nb.getTabLabel(session);
+            if (label !is null) label.showWaiting(session.waitingCount);
+        }
+    }
+
+    void onStatusNote(string terminalUUID, string text) {
+        if (findSessionForTerminal(terminalUUID) !is null) showStatus(text);
+    }
+
+    void showDebugReport() {
+        try {
+            size_t panes;
+            foreach (session; getSessions()) panes += session.allTerminals.length;
+            string notes = format("tabs=%d, terminals=%d", nb.getNPages(), panes);
+            DebugReportDialog dialog = new DebugReportDialog(this, formatReport("", notes));
+            scope (exit) dialog.destroy();
+            dialog.showReport();
+        } catch (Exception e) {
+            showErrorDialog(this, e.msg, _("Could not write the debug report"));
+        }
+    }
+
+    /**
+     * Lets the user put together a group of Claude Code agents and opens it in a new tab.
+     */
+    void openAgentGroup() {
+        AgentGroup group;
+        try {
+            AgentGroupDialog dialog = new AgentGroupDialog(this);
+            scope (exit) dialog.destroy();
+            if (!dialog.choose(group)) return;
+        } catch (Exception e) {
+            error(e.msg);
+            showErrorDialog(this, e.msg, _("Could not open the agent groups"));
+            return;
+        }
+        static struct Launch {
+            PaneSpec[] panes;
+            string[string] roles;
+            string[] problems;
+        }
+        string home = Util.getHomeDir();
+        string shell = environment.get("SHELL", "/bin/bash");
+        showStatus(format(_("Opening '%s'…"), group.name));
+        // Making worktrees of a large repository takes a while, so not on the GTK thread
+        runInBackground!Launch(delegate() {
+            Launch launch;
+            foreach (spec; withUniqueNames(group.agents)) {
+                string folder = spec.folder.strip().length == 0 ? home : expandTilde(spec.folder.strip());
+                if (!exists(folder) || !isDir(folder)) {
+                    launch.problems ~= spec.name ~ ": " ~ _("folder not found: ") ~ folder;
+                    continue;
+                }
+                if (group.useWorktrees) {
+                    string problem;
+                    folder = createWorktree(folder, spec.name, problem);
+                    if (folder is null) {
+                        launch.problems ~= spec.name ~ ": " ~ problem;
+                        continue;
+                    }
+                }
+                launch.panes ~= PaneSpec(spec.name, buildAgentCommand(spec, folder, group.fallbackModel, shell), folder, spec.autoCompact);
+                launch.roles[spec.name] = spec.role;
+            }
+            return launch;
+        }, delegate(Launch launch, string failure) {
+            if (_destroyed) return;
+            if (failure !is null) launch.problems ~= failure;
+            if (launch.panes.length > 0) {
+                try {
+                    addRoles(rolesPath, launch.roles);
+                } catch (Exception e) {
+                    launch.problems ~= _("The roles could not be saved: ") ~ e.msg;
+                }
+                openLayout(buildSessionLayout(group.name, launch.panes, false, prfMgr.getDefaultProfile())).isAgentGroup = true;
+                showStatus(format(_("Opened '%s' with %d agent(s). Sync is off; each tile is its own session."), group.name, launch.panes.length));
+            }
+            if (launch.problems.length > 0) {
+                logWarning("Agent group: " ~ launch.problems.join("; "));
+                showErrorDialog(this, launch.problems.join("\n"), _("Some agents were not started"));
+            }
+        });
+    }
+
+    /**
+     * Closes a session, after asking what to do with the agents when it is an agent group.
+     * Returns whether it is closed now.
+     */
+    bool closeSessionOrGroup(Session session) {
+        string uuid = session.uuid;
+        size_t agents;
+        foreach (terminal; session.allTerminals) if (terminal.agentStatus !is null) agents++;
+        if (!session.isAgentGroup || (agents == 0 && uuid !in shutdowns)) {
+            closeSession(session);
+            return true;
+        }
+        if (GroupShutdownRun* running = uuid in shutdowns) {
+            if (askUser(format(_("'%s' is closing gracefully"), session.name), running.describe(),
+                [_("Keep Waiting"), _("Close Now")]) != 1) return false;
+            // It may have finished while the question was open
+            if (getSession(uuid) !is null) closeSession(session);
+            return true;
+        }
+        int answer = askUser(format(_("Close '%s' with %d running agent(s)?"), session.name, agents),
+            _("Save and Close asks every agent to stop at a safe point and save its state (handoff note or memory), then closes the tab once all are done, so a new group can continue the work."),
+            [_("Cancel"), _("Close Now"), _("Save and Close")]);
+        if (getSession(uuid) is null) return true;
+        if (answer == 1) {
+            closeSession(session);
+            return true;
+        }
+        if (answer != 2) return false;
+        string name = session.name;
+        bool starting = true, finished = false;
+        void done() {
+            if (starting) {
+                finished = true;
+                return;
+            }
+            shutdowns.remove(uuid);
+            Session still = getSession(uuid);
+            if (still !is null) closeSession(still);
+            showStatus(format(_("Closed '%s': every agent saved its state."), name));
+        }
+        GroupShutdownRun run;
+        run = new GroupShutdownRun(() {
+            Session still = getSession(uuid);
+            return still is null ? null : still.allTerminals;
+        }, delegate() {
+            if (run !is null) showStatus(format(_("Closing '%s': %s Close the tab again to close now."), name, run.describe()));
+        }, &done);
+        shutdowns[uuid] = run;
+        starting = false;
+        if (finished) done();
+        else showStatus(format(_("Closing '%s': %s Close the tab again to close now."), name, run.describe()));
+        return false;
+    }
+
+    /// Asks a question and returns the number of the button that was chosen, or 0
+    int askUser(string question, string details, string[] buttons) {
+        MessageDialog dialog = new MessageDialog(this, DialogFlags.MODAL, MessageType.QUESTION, ButtonsType.NONE, null, null);
+        scope (exit) dialog.destroy();
+        dialog.setProperty("text", question);
+        dialog.setProperty("secondary-text", details);
+        foreach (i, button; buttons) dialog.addButton(button, cast(int) i);
+        dialog.setDefaultResponse(cast(int) buttons.length - 1);
+        int answer = dialog.run();
+        return answer < 0 ? 0 : answer;
+    }
+
+    void onTabCloseClicked(Session session) {
+        closeSessionOrGroup(session);
     }
 
     HeaderBar createHeaderBar() {
@@ -459,6 +730,22 @@ private:
             });
         }
 
+        registerAction(this, "win", ACTION_WIN_SSH_CLUSTERS, null, delegate(GVariant, SimpleAction) { openCluster(); });
+        registerAction(this, "win", ACTION_WIN_SSH_CONFIG, null, delegate(GVariant, SimpleAction) {
+            SshConfigDialog dialog = new SshConfigDialog(this);
+            scope (exit) dialog.destroy();
+            dialog.edit();
+            if (dialog.saved) showStatus(_("SSH config saved. Open a terminal's host list or the SSH clusters to see the updated hosts."));
+        });
+        registerAction(this, "win", ACTION_WIN_AGENT_GROUP, null, delegate(GVariant, SimpleAction) { openAgentGroup(); });
+        registerAction(this, "win", ACTION_WIN_DEBUG_REPORT, null, delegate(GVariant, SimpleAction) { showDebugReport(); });
+        registerAction(this, "win", ACTION_WIN_UPDATES, null, delegate(GVariant, SimpleAction) {
+            UpdateDialog dialog = new UpdateDialog(this);
+            scope (exit) dialog.destroy();
+            dialog.run();
+            showUpdate();
+        });
+
         registerActionWithSettings(this, "win", ACTION_WIN_NEXT_SESSION, gsShortcuts, delegate(GVariant, SimpleAction) {
             focusNextSession();
         });
@@ -556,6 +843,10 @@ private:
         }
 
         //Add Terminal Actions
+        registerActionWithSettings(sessionActions, ACTION_PREFIX, ACTION_SESSION_NEW_SHELL, gsShortcuts, delegate(GVariant, SimpleAction) {
+            Session session = getCurrentSession();
+            if (session !is null && !session.maximized) session.addTerminal(Orientation.HORIZONTAL);
+        });
         saSessionAddRight = registerActionWithSettings(sessionActions, ACTION_PREFIX, ACTION_SESSION_ADD_RIGHT, gsShortcuts, delegate(GVariant, SimpleAction) {
             Session session = getCurrentSession();
             if (session !is null && !session.maximized)
@@ -638,6 +929,7 @@ private:
             bool newState = !sa.getState().getBoolean();
             sa.setState(new GVariant(newState));
             getCurrentSession().synchronizeInput = newState;
+            showStatus(format(newState ? _("Synchronized input is on for '%s'.") : _("Synchronized input is off for '%s'."), getCurrentSession().displayName));
             mbSessionActions.setActive(false);
         }, null, new GVariant(false));
 
@@ -698,6 +990,12 @@ private:
         mSessionSection.appendItem(new GMenuItem(_("Synchronize Input"), getActionDetailedName(ACTION_PREFIX, ACTION_SESSION_SYNC_INPUT)));
         model.appendSection(null, mSessionSection);
 
+        GMenu mSshSection = new GMenu();
+        mSshSection.appendItem(new GMenuItem(_("Open Claude Dev Group…"), getActionDetailedName("win", ACTION_WIN_AGENT_GROUP)));
+        mSshSection.appendItem(new GMenuItem(_("SSH Clusters…"), getActionDetailedName("win", ACTION_WIN_SSH_CLUSTERS)));
+        mSshSection.appendItem(new GMenuItem(_("Edit SSH Config…"), getActionDetailedName("win", ACTION_WIN_SSH_CONFIG)));
+        model.appendSection(null, mSshSection);
+
         GMenu mPrefSection = new GMenu();
         mPrefSection.appendItem(new GMenuItem(_("Preferences"), getActionDetailedName(ACTION_PREFIX_APP, ACTION_PREFERENCES)));
         mPrefSection.appendItem(new GMenuItem(_("Keyboard Shortcuts"), getActionDetailedName(ACTION_PREFIX_APP, ACTION_SHORTCUTS)));
@@ -752,7 +1050,7 @@ private:
 
         if (useTabs) {
             SessionTabLabel label = cast(SessionTabLabel) nb.getTabLabel(page);
-            label.onCloseClicked.connect(&closeSession);
+            label.onCloseClicked.connect(&onTabCloseClicked);
             nb.setTabReorderable(session, true);
             nb.setTabDetachable(session, true);
         }
@@ -769,6 +1067,36 @@ private:
         session.onStateChange.disconnect(&onSessionStateChange);
         session.onIsActionAllowed.disconnect(&onIsActionAllowed);
         session.onProcessNotification.disconnect(&onSessionProcessNotification);
+    }
+
+    /**
+     * Lets the user pick a saved SSH cluster and opens it in a new session, with one
+     * terminal per host and synchronized input on.
+     */
+    void openCluster() {
+        try {
+            ClusterDialog dialog = new ClusterDialog(this);
+            scope (exit) dialog.destroy();
+            SshCluster cluster;
+            if (!dialog.choose(cluster)) return;
+            PaneSpec[] panes;
+            foreach (host; cluster.hosts) panes ~= PaneSpec(host, sshCommand(host), Util.getHomeDir());
+            openLayout(buildSessionLayout(cluster.name, panes, true, prfMgr.getDefaultProfile()));
+            showStatus(format(_("Opened cluster '%s' in a new tab. Synchronized input is on."), cluster.name));
+        } catch (Exception e) {
+            error(e);
+            showErrorDialog(this, e.msg, _("Could not open the SSH clusters"));
+        }
+    }
+
+    /**
+     * Opens a session built by buildSessionLayout
+     */
+    Session openLayout(JSONValue layout) {
+        Session session = new Session("");
+        session.initSession(layout, "", nb.getAllocatedWidth(), nb.getAllocatedHeight(), false);
+        addSession(session);
+        return session;
     }
 
     void addSession(Session session) {
@@ -821,6 +1149,10 @@ private:
         trace("Sidebar requested to close session " ~ sessionUUID);
         if (sessionUUID.length > 0) {
             Session session = getSession(sessionUUID);
+            if (session !is null && session.isAgentGroup) {
+                result.addResult(closeSessionOrGroup(session));
+                return;
+            }
             if (session !is null) {
                 ProcessInformation pi = session.getProcessInformation();
                 if (pi.children.length > 0) {
@@ -844,9 +1176,13 @@ private:
         if (useTabs) {
             SessionTabLabel label = cast(SessionTabLabel) nb.getTabLabel(session);
             if (label !is null) {
-                label.onCloseClicked.disconnect(&closeSession);
+                label.onCloseClicked.disconnect(&onTabCloseClicked);
                 label.clear();
             }
+        }
+        if (GroupShutdownRun* running = session.uuid in shutdowns) {
+            running.stop();
+            shutdowns.remove(session.uuid);
         }
         bool isCurrentSession = (session == getCurrentSession());
         removeSession(session);
@@ -981,7 +1317,7 @@ private:
         trace("Detaching tab, create new window");
         SessionTabLabel label = cast(SessionTabLabel) nb.getTabLabel(page);
         if (label !is null) {
-            label.onCloseClicked.disconnect(&closeSession);
+            label.onCloseClicked.disconnect(&onTabCloseClicked);
         }
         AppWindow window = cloneWindow();
         window.move(x, y);
@@ -1045,7 +1381,7 @@ private:
             saSessionAddDown.setEnabled(!session.maximized);
         }
         if (useTabs) {
-            nb.setShowTabs(nb.getNPages() > 1);
+            nb.setShowTabs(true);
             for (int i = 0; i < nb.getNPages(); i++) {
                 Session s = getSession(i);
                 SessionTabLabel label = cast(SessionTabLabel) nb.getTabLabel(s);
@@ -1203,6 +1539,12 @@ private:
         tracef("AppWindow %s destroyed", uuid);
         _destroyed = true;
         tilix.withdrawNotification(uuid);
+        tilix.onAgentChange.disconnect(&onAgentChange);
+        tilix.onStatusNote.disconnect(&onStatusNote);
+        if (updatePollID > 0) g_source_remove(updatePollID);
+        updatePollID = 0;
+        foreach (run; shutdowns) run.stop();
+        shutdowns = null;
         tilix.removeAppWindow(this);
         sessionActions.destroy();
         sessionActions = null;
@@ -1734,6 +2076,12 @@ public:
 
         addOnDelete(&onWindowClosed);
         addOnDestroy(&onWindowDestroyed);
+        tilix.onAgentChange.connect(&onAgentChange);
+        tilix.onStatusNote.connect(&onStatusNote);
+        updatePollID = threadsAddTimeoutDelegate(3 * 60 * 60 * 1000, delegate() {
+            checkUpdates();
+            return true;
+        });
         addOnRealize(&onWindowRealized);
         /*
         addOnMap(delegate(Widget) {
@@ -1784,6 +2132,7 @@ public:
             return false;
         }, ConnectFlags.AFTER);
         addOnFocusIn(delegate(Event e, Widget widget) {
+            checkUpdates();
             // if we're restoring focus to quake window, we want to keep it open
             removeTimeout();
 
@@ -2112,6 +2461,7 @@ private:
     AspectFrame afNotifications;
 	Label lblText;
     Label lblNotifications;
+    Label lblWaiting;
 	Session session;
     Image imgNewOutput;
     EventBox lblBox;
@@ -2149,7 +2499,7 @@ public:
 
         stTitle = new Stack();
 
-		lblText = new Label(text);
+		lblText = new Label(text, false);
         lblText.setEllipsize(PangoEllipsizeMode.START);
 		lblText.setWidthChars(10);
         updatePositionType(position);
@@ -2189,7 +2539,7 @@ public:
                         stTitle.setVisibleChildName(PAGE_LABEL);
                         return true;
                     case GdkKeysyms.GDK_Return:
-                        session.name(text);
+                        if (lblEditBox.getText().strip().length > 0) session.name(lblEditBox.getText().strip());
                         stTitle.setVisibleChildName(PAGE_LABEL);
                         return true;
                     default:
@@ -2210,6 +2560,12 @@ public:
         imgNewOutput.setTooltipText(_("New output displayed"));
 
         add(imgNewOutput);
+
+        lblWaiting = new Label("");
+        lblWaiting.setNoShowAll(true);
+        lblWaiting.setValign(GtkAlign.CENTER);
+        lblWaiting.getStyleContext().addClass("lintilix-waiting-count");
+        add(lblWaiting);
 
 		button = new Button("window-close-symbolic", IconSize.MENU);
         button.getStyleContext().addClass("tilix-small-button");
@@ -2276,6 +2632,12 @@ public:
         }
     }
 
+
+    void showWaiting(size_t count) {
+        lblWaiting.setText(to!string(count));
+        lblWaiting.setTooltipText(format(_("%d agent(s) in this tab waiting for you"), count));
+        lblWaiting.setVisible(count > 0);
+    }
 
     void clearNotifications() {
         afNotifications.hide();
