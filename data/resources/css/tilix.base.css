@@ -201,10 +201,10 @@ revealer.right > scrolledwindow {
 .lintilix-health.good { color: #7ee787; background-color: #193c25; }
 .lintilix-health.bad { color: #ff8a8a; background-color: #4a2020; }
 
-.lintilix-toolbar { padding: 4px 6px; }
+.lintilix-toolbar { padding: 4px 6px; background-color: @theme_bg_color; }
 
-.lintilix-toolbar button { padding: 2px 10px; }
+.lintilix-toolbar button { padding: 2px 6px; }
 
-.lintilix-status { padding: 2px 8px; font-size: 90%; }
+.lintilix-status { padding: 2px 8px; font-size: 90%; background-color: @theme_bg_color; }
 
 .terminal-titlebar button { padding: 0 4px; min-width: 18px; }

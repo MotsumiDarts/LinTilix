@@ -159,7 +159,7 @@ private:
 
 public:
     this(Window parent) {
-        super(_("LinTilix updates"), parent, GtkDialogFlags.MODAL, [_("Close")], [GtkResponseType.CLOSE]);
+        super(_("LinTilix updates"), parent, GtkDialogFlags.MODAL | GtkDialogFlags.USE_HEADER_BAR, [_("Close")], [GtkResponseType.CLOSE]);
         Grid grid = new Grid();
         grid.setColumnSpacing(18);
         grid.setRowSpacing(6);

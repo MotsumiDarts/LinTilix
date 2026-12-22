@@ -72,7 +72,7 @@ private:
 
 public:
     this(Window parent) {
-        super(_("Agent colours"), parent, GtkDialogFlags.MODAL, [_("Defaults"), _("Cancel"), _("Save")],
+        super(_("Agent colours"), parent, GtkDialogFlags.MODAL | GtkDialogFlags.USE_HEADER_BAR, [_("Defaults"), _("Cancel"), _("Save")],
             [cast(GtkResponseType) RESPONSE_DEFAULTS, GtkResponseType.CANCEL, GtkResponseType.OK]);
         setDefaultResponse(GtkResponseType.OK);
         Grid grid = new Grid();

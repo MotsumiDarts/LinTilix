@@ -279,7 +279,7 @@ public:
     this(Window parent) {
         saved = loadGroups(groupStorePath);
         templates = loadTemplates();
-        super(_("Open Claude Dev Group"), parent, GtkDialogFlags.MODAL,
+        super(_("Open Claude Dev Group"), parent, GtkDialogFlags.MODAL | GtkDialogFlags.USE_HEADER_BAR,
             [_("Delete Group"), _("Save Group"), _("Cancel"), _("Open Group")],
             [cast(GtkResponseType) RESPONSE_DELETE, cast(GtkResponseType) RESPONSE_SAVE, GtkResponseType.CANCEL, GtkResponseType.OK]);
         setDefaultResponse(GtkResponseType.OK);

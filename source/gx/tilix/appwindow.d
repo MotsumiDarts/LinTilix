@@ -344,7 +344,7 @@ private:
      * The buttons WinTilix has above its tabs
      */
     Widget createToolbar() {
-        Box bar = new Box(Orientation.HORIZONTAL, 6);
+        Box bar = new Box(Orientation.HORIZONTAL, 4);
         bar.getStyleContext().addClass("lintilix-toolbar");
         void add(string label, string tooltip, string action, bool atEnd) {
             Button button = new Button(label);

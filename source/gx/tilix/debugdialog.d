@@ -42,7 +42,7 @@ public:
     /// Throws: when the report cannot be written
     this(Window parent, string report) {
         path = writeReport(report);
-        super(_("Send debug report"), parent, GtkDialogFlags.MODAL,
+        super(_("Send debug report"), parent, GtkDialogFlags.MODAL | GtkDialogFlags.USE_HEADER_BAR,
             [_("Copy Path"), _("Open Folder"), _("Close"), _("Open GitHub Issue")],
             [cast(GtkResponseType) RESPONSE_COPY, cast(GtkResponseType) RESPONSE_FOLDER, GtkResponseType.CLOSE,
              cast(GtkResponseType) RESPONSE_ISSUE]);
@@ -63,7 +63,7 @@ public:
         content.setSpacing(10);
         setAllMargins(content, 12);
         foreach (Widget widget; [cast(Widget) intro, ePath, sw]) content.add(widget);
-        setDefaultSize(660, 440);
+        setDefaultSize(840, 460);
         showAll();
     }
 
