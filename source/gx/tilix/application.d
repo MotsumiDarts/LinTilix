@@ -9,6 +9,7 @@ import std.conv;
 import std.experimental.logger;
 import std.file;
 import std.format;
+import std.string : toStringz;
 import std.path;
 import std.process;
 import std.stdio;
@@ -24,6 +25,8 @@ import gio.ActionGroupIF;
 import gio.ActionMapIF;
 import gio.Application : GApplication = Application;
 import gio.ApplicationCommandLine;
+import gio.c.functions : g_application_command_line_print, g_application_command_line_printerr;
+import gio.c.types : GApplicationCommandLine;
 import gio.Menu;
 import gio.MenuModel;
 import gio.Settings : GSettings = Settings;
@@ -70,6 +73,9 @@ import gx.tilix.closedialog;
 import gx.tilix.cmdparams;
 import gx.tilix.common;
 import gx.tilix.constants;
+import gx.tilix.remote;
+import gx.tilix.session;
+import gx.tilix.terminal.terminal;
 import gx.tilix.preferences;
 import gx.tilix.shortcuts;
 
@@ -353,8 +359,48 @@ private:
         }
     }
 
+    /**
+     * Answers a pane command such as "lintilix tab get". The pane is the one whose ID
+     * is in the caller's environment.
+     */
+    RemoteResponse executePaneRequest(string terminalUUID, string verb, string argument) {
+        if (terminalUUID.length > 0) {
+            foreach (window; appWindows) {
+                Session session = window.findSessionForTerminal(terminalUUID);
+                if (session is null) continue;
+                Terminal terminal = cast(Terminal) session.findWidgetForUUID(terminalUUID);
+                switch (verb) {
+                    case RemoteVerb.TAB_GET:
+                        return RemoteResponse(RemoteExitCode.OK, session.displayName);
+                    case RemoteVerb.TAB_RENAME:
+                        string name = cleanTitle(argument);
+                        if (name.length == 0) return RemoteResponse(RemoteExitCode.REFUSED, "tab name is empty");
+                        session.name = name;
+                        return RemoteResponse(RemoteExitCode.OK, session.displayName);
+                    case RemoteVerb.COMPACT:
+                        return terminal.requestCompact();
+                    default:
+                        return RemoteResponse(RemoteExitCode.REFUSED, "unknown request");
+                }
+            }
+        }
+        return RemoteResponse(RemoteExitCode.NOT_IN_PANE, "not inside a LinTilix pane");
+    }
+
     int onCommandLine(Scoped!ApplicationCommandLine acl, GApplication) {
         trace("App processing command line");
+        string[] arguments = acl.getArguments();
+        if (acl.getIsRemote() && arguments.length == 4 && arguments[1] == REMOTE_REQUEST_MARKER) {
+            RemoteResponse response = executePaneRequest(acl.getenv(PANE_ID_VARIABLE), arguments[2], arguments[3]);
+            GApplicationCommandLine* handle = acl.getApplicationCommandLineStruct();
+            if (response.exitCode == RemoteExitCode.OK) {
+                g_application_command_line_print(handle, "%s\n", toStringz(response.message));
+            } else {
+                g_application_command_line_printerr(handle, "lintilix: %s\n", toStringz(response.message));
+            }
+            acl.setExitStatus(response.exitCode);
+            return response.exitCode;
+        }
         scope (exit) {
             cp.clear();
             acl.setExitStatus(cp.exitCode);
@@ -709,7 +755,7 @@ public:
         super(APPLICATION_ID, flags);
 
         if (group.length > 0) {
-            string id = "com.gexperts.Tilix." ~ group;
+            string id = "vet.buffalo.LinTilix." ~ group;
             if (idIsValid(id)) {
                 tracef("Setting app id to %s", id);
                 setApplicationId(id);

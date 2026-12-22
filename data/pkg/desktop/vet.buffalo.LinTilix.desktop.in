@@ -1,25 +1,25 @@
 [Desktop Entry]
 Version=1.0
-Name=Tilix
+Name=LinTilix
 Comment=A tiling terminal for GNOME
 Keywords=shell;prompt;command;commandline;cmd;terminal;
-Exec=tilix
+Exec=lintilix
 Terminal=false
 Type=Application
 StartupNotify=true
 Categories=System;TerminalEmulator;X-GNOME-Utilities;
-Icon=com.gexperts.Tilix
+Icon=vet.buffalo.LinTilix
 DBusActivatable=true
 Actions=new-window;new-session;preferences;
 
 [Desktop Action new-window]
 Name=New Window
-Exec=tilix --action=app-new-window
+Exec=lintilix --action=app-new-window
 
 [Desktop Action new-session]
 Name=New Session
-Exec=tilix --action=app-new-session
+Exec=lintilix --action=app-new-session
 
 [Desktop Action preferences]
 Name=Preferences
-Exec=tilix --preferences
+Exec=lintilix --preferences

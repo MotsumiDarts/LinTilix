@@ -13,11 +13,11 @@ flatpak install flathub org.gnome.Platform//3.30
 With all the dependencies in place, you can now build the bundle:
 
 ```
-flatpak-builder --install flatpak-builder com.gexperts.Tilix.yaml
+flatpak-builder --install flatpak-builder vet.buffalo.LinTilix.yaml
 ```
 
 And then run the application:
 
 ```
-flatpak run com.gexperts.Tilix
+flatpak run vet.buffalo.LinTilix
 ```

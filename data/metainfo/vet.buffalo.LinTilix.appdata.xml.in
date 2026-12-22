@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright 2016 Matthias Clasen -->
 <component type="desktop-application">
-  <id>com.gexperts.Tilix</id>
+  <id>vet.buffalo.LinTilix</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MPL-2.0</project_license>
 
-  <name>Tilix</name>
+  <name>LinTilix</name>
   <summary>A tiling terminal for GNOME</summary>
 
   <recommends>
@@ -51,11 +51,11 @@
   <url type="homepage">https://gnunn1.github.io/tilix-web/</url>
   <url type="help">https://gnunn1.github.io/tilix-web/manual/</url>
   <url type="faq">https://gnunn1.github.io/tilix-web/faq</url>
-  <url type="bugtracker">https://github.com/gnunn1/tilix/issues</url>
+  <url type="bugtracker">https://github.com/MotsumiDarts/tilix/issues</url>
   <url type="translate">https://hosted.weblate.org/projects/tilix/translations/</url>
 
-  <translation type="gettext">tilix</translation>
-  <launchable type="desktop-id">com.gexperts.Tilix.desktop</launchable>
+  <translation type="gettext">lintilix</translation>
+  <launchable type="desktop-id">vet.buffalo.LinTilix.desktop</launchable>
 
   <content_rating type="oars-1.1"/>
   <developer id="com.gexperts">
@@ -63,6 +63,6 @@
   </developer>
 
   <provides>
-    <binary>tilix</binary>
+    <binary>lintilix</binary>
   </provides>
 </component>

@@ -701,7 +701,7 @@ private:
         GMenu mPrefSection = new GMenu();
         mPrefSection.appendItem(new GMenuItem(_("Preferences"), getActionDetailedName(ACTION_PREFIX_APP, ACTION_PREFERENCES)));
         mPrefSection.appendItem(new GMenuItem(_("Keyboard Shortcuts"), getActionDetailedName(ACTION_PREFIX_APP, ACTION_SHORTCUTS)));
-        mPrefSection.append(_("About Tilix"), getActionDetailedName(ACTION_PREFIX_APP, ACTION_ABOUT));
+        mPrefSection.append(_("About Tilix").replace("Tilix", APPLICATION_NAME), getActionDetailedName(ACTION_PREFIX_APP, ACTION_ABOUT));
 
 
         model.appendSection(null, mPrefSection);
@@ -1691,8 +1691,8 @@ public:
         gsSettings.addOnChanged(delegate(string key, GSettings) {
             applyPreference(key);
         });
-        setTitle(_("Tilix"));
-        setIconName("com.gexperts.Tilix");
+        setTitle(APPLICATION_NAME);
+        setIconName("vet.buffalo.LinTilix");
         setWindowStyle();
         loadRecentSessionFileList();
         gsSettings.addOnChanged(delegate(string key, GSettings) {
@@ -1933,6 +1933,16 @@ public:
             Widget result = session.findWidgetForUUID(uuid);
             if (result !is null)
                 return result;
+        }
+        return null;
+    }
+
+    /**
+     * The session (tab) that holds the terminal, or null when it is not in this window
+     */
+    Session findSessionForTerminal(string terminalUUID) {
+        foreach (session; getSessions()) {
+            if (session.findWidgetForUUID(terminalUUID) !is null) return session;
         }
         return null;
     }

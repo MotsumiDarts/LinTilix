@@ -1,5 +1,5 @@
 project(
-    'Tilix', 'd',
+    'LinTilix', 'd',
     version: '1.9.7',
     license: 'MPL-2.0',
     meson_version: '>= 0.56'
@@ -14,7 +14,7 @@ else
   d_link_args = []
 endif
 
-project_id = 'com.gexperts.Tilix'
+project_id = 'vet.buffalo.LinTilix'
 project_name = meson.project_name()
 
 gnome = import('gnome')
@@ -62,6 +62,8 @@ tilix_sources = [
     'source/gx/tilix/terminal/search.d',
     'source/gx/tilix/terminal/terminal.d',
     'source/gx/tilix/terminal/util.d',
+    'source/gx/tilix/agents/compact.d',
+    'source/gx/tilix/agents/status.d',
     'source/gx/tilix/application.d',
     'source/gx/tilix/appwindow.d',
     'source/gx/tilix/closedialog.d',
@@ -72,6 +74,7 @@ tilix_sources = [
     'source/gx/tilix/customtitle.d',
     'source/gx/tilix/encoding.d',
     'source/gx/tilix/preferences.d',
+    'source/gx/tilix/remote.d',
     'source/gx/tilix/session.d',
     'source/gx/tilix/shortcuts.d',
     'source/gx/tilix/sidebar.d',
@@ -105,7 +108,7 @@ subdir('po')
 subdir('data')
 
 # Build & Test
-executable('tilix',
+executable('lintilix',
     [tilix_sources, gresource],
     include_directories : sources_dir,
     dependencies : [gtkd_dep,

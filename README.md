@@ -1,3 +1,30 @@
+# LinTilix
+
+LinTilix is a fork of [Tilix](https://github.com/gnunn1/tilix) that is being adapted to work like
+[WinTilix](https://github.com/buffalo-analytics/WinTilix). It has its own application ID, settings and
+binary (`lintilix`), so it installs beside Tilix. Most of the new code is written with Claude.
+
+**Pane commands** (run inside a LinTilix terminal, they act on that terminal and its tab only):
+
+| Command | Action |
+| --- | --- |
+| `lintilix tab get` | Print the tab's name |
+| `lintilix tab rename "<name>"` | Rename the tab |
+| `lintilix compact` | Type `/compact` once the Claude Code agent in this terminal has been idle for 5 seconds. Turn on *Other > Allow Auto-Compact* in the terminal menu first |
+
+Exit codes: 0 done, 2 refused, 3 not inside a LinTilix pane, 4 LinTilix is not running.
+
+**Build and install for your user** (Fedora: `ldc meson gtkd-devel vte291-devel libsecret-devel po4a`):
+
+```bash
+meson setup build --prefix="$HOME/.local"
+ninja -C build install
+```
+
+The original Tilix README follows.
+
+---
+
 ![Build Status](https://github.com/gnunn1/tilix/workflows/Build%20Test/badge.svg)
 [![Translation status](https://hosted.weblate.org/widgets/tilix/-/svg-badge.svg)](https://hosted.weblate.org/engage/tilix/?utm_source=widget)
 # Tilix

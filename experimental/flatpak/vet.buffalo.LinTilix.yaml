@@ -1,4 +1,4 @@
-id: com.gexperts.Tilix
+id: vet.buffalo.LinTilix
 branch: master
 runtime: org.gnome.Platform
 runtime-version: '3.34'
@@ -15,7 +15,7 @@ finish-args:
   - --filesystem=~/.config/dconf:ro
   - --talk-name=ca.desrt.dconf
   - --env=DCONF_USER_CONFIG_DIR=.config/dconf
-  - --own-name=com.gexperts.Tilix
+  - --own-name=vet.buffalo.LinTilix
   - --talk-name=org.freedesktop.Flatpak
   - --talk-name=org.freedesktop.secrets
   - --device=all

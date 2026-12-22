@@ -120,7 +120,7 @@ private:
 
     void createUI() {
 
-        setTitle(_("Tilix Preferences"));
+        setTitle(_("Tilix Preferences").replace("Tilix", APPLICATION_NAME));
 
         createSplitHeaders();
 

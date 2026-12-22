@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/com/gexperts/Tilix">
+  <gresource prefix="/vet/buffalo/LinTilix">
     <file preprocess="to-pixdata">icons/16x16/actions/tilix-add-horizontal-symbolic.symbolic.png</file>
     <file preprocess="to-pixdata">icons/16x16/actions/tilix-add-vertical-symbolic.symbolic.png</file>
     <file preprocess="to-pixdata">icons/32x32/actions/tilix-add-horizontal-symbolic.symbolic.png</file>

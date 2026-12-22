@@ -10,6 +10,7 @@ import core.sys.posix.stdio;
 import core.sys.posix.stdlib;
 import core.sys.posix.sys.wait;
 import core.sys.posix.unistd;
+import core.time : MonoTime;
 
 import std.algorithm;
 import std.array;
@@ -18,6 +19,7 @@ import std.concurrency;
 import std.csv;
 import std.datetime;
 import std.exception;
+import std.file : thisExePath;
 import std.experimental.logger;
 import std.format;
 import std.json;
@@ -125,6 +127,7 @@ import gx.gtk.color;
 import gx.gtk.clipboard;
 import gx.gtk.dialog;
 import gx.gtk.resource;
+import gx.gtk.threads : threadsAddTimeoutDelegate;
 import gx.gtk.util;
 import gx.gtk.vte;
 import gx.i18n.l10n;
@@ -149,6 +152,9 @@ import gx.tilix.terminal.regex;
 import gx.tilix.terminal.search;
 import gx.tilix.terminal.util;
 import gx.tilix.terminal.monitor;
+import gx.tilix.agents.compact;
+import gx.tilix.agents.status;
+import gx.tilix.remote;
 import gx.tilix.terminal.activeprocess;
 
 /**
@@ -657,6 +663,23 @@ private:
             sa.setState(new GVariant(monitorSilence));
         }, null, new GVariant(monitorSilence));
 
+        //Let "lintilix compact" in this pane type /compact once its agent is idle
+        registerAction(group, ACTION_PREFIX, ACTION_AUTO_COMPACT, null, delegate(GVariant state, SimpleAction sa) {
+            autoCompact = !sa.getState().getBoolean();
+            sa.setState(new GVariant(autoCompact));
+        }, null, new GVariant(autoCompact));
+
+        //Compact the agent now
+        registerAction(group, ACTION_PREFIX, ACTION_COMPACT_NOW, null, delegate(GVariant, SimpleAction) {
+            AgentSession agent;
+            if (!findAgent(gpid, agent)) {
+                showInfoBarMessage(_("No Claude Code agent is running in this terminal"));
+                return;
+            }
+            compactQueue.recordSent(MonoTime.currTime);
+            typeCompact();
+        });
+
         //Open CWD in Browser
         registerActionWithSettings(group, ACTION_PREFIX, ACTION_FILE_BROWSER, gsShortcuts, delegate(GVariant state, SimpleAction sa) {
             // Only support local directories for now
@@ -861,6 +884,11 @@ private:
 
         menuSection = new GMenu();
         menuSection.append(_("Monitor Silence"), getActionDetailedName(ACTION_PREFIX, ACTION_MONITOR_SILENCE));
+        submenu.appendSection(null, menuSection);
+
+        menuSection = new GMenu();
+        menuSection.append(_("Allow Auto-Compact"), getActionDetailedName(ACTION_PREFIX, ACTION_AUTO_COMPACT));
+        menuSection.append(_("Compact Agent Now"), getActionDetailedName(ACTION_PREFIX, ACTION_COMPACT_NOW));
         submenu.appendSection(null, menuSection);
 
         model.appendSubmenu(_("Other"), submenu);
@@ -2619,6 +2647,49 @@ private:
 
 private:
 
+    // Whether "lintilix compact" is allowed in this pane
+    bool autoCompact = false;
+    AutoCompactQueue compactQueue;
+    uint compactPollID = 0;
+    uint compactEnterID = 0;
+
+    enum COMPACT_POLL_MS = 3000;
+    // Claude Code treats text and Enter arriving in one burst as a paste, so Enter follows after a pause
+    enum COMPACT_ENTER_DELAY_MS = 300;
+
+    /**
+     * Types /compact into this terminal only, never into synchronized ones.
+     */
+    void typeCompact() {
+        if (vte is null || compactEnterID > 0) return;
+        feedChild("/compact", true);
+        compactEnterID = threadsAddTimeoutDelegate(COMPACT_ENTER_DELAY_MS, delegate() {
+            compactEnterID = 0;
+            if (vte !is null) feedChild("\r", true);
+            return false;
+        });
+    }
+
+    /**
+     * Checks the agent while a compact is queued. Returns false once there is nothing left to wait for.
+     */
+    bool pollCompact() {
+        AgentSession agent;
+        string status = findAgent(gpid, agent) ? agent.status : null;
+        if (!autoCompact) compactQueue.cancel();
+        if (compactQueue.observe(status, MonoTime.currTime) == CompactDecision.SEND) typeCompact();
+        if (compactQueue.isQueued) return true;
+        compactPollID = 0;
+        return false;
+    }
+
+    void stopCompactTimers() {
+        if (compactPollID > 0) g_source_remove(compactPollID);
+        if (compactEnterID > 0) g_source_remove(compactEnterID);
+        compactPollID = 0;
+        compactEnterID = 0;
+    }
+
     void feedChild(string text, bool ignoreCommit) {
         if (USE_COMMIT_SYNCHRONIZATION) {
             if (ignoreCommit) {
@@ -2731,9 +2802,14 @@ private:
                 flags = flags | GSpawnFlags.FILE_AND_ARGV_ZERO;
             }
         }
-        string[] envv = ["TILIX_ID=" ~ uuid];
+        string[] envv = [PANE_ID_VARIABLE ~ "=" ~ uuid, PANE_APP_ID_VARIABLE ~ "=" ~ tilix.getApplicationId()];
+        try {
+            envv ~= PANE_CLI_VARIABLE ~ "=" ~ thisExePath();
+        } catch (Exception e) {
+            warning("Could not work out the path of the running binary: " ~ e.msg);
+        }
         if (tilix.isQuake) {
-            envv ~= ["TILIX_QUAKE=1"];
+            envv ~= ["LINTILIX_QUAKE=1"];
         }
         foreach (arg; args)
             trace("Argument: " ~ arg);
@@ -3857,6 +3933,7 @@ public:
         stopProcess();
         tilix.onThemeChange.disconnect(&onThemeChanged);
         prfMgr.onDelete.disconnect(&onProfileDeleted);
+        stopCompactTimers();
         if (timeoutID > 0) {
             g_source_remove(timeoutID);
             timeoutID = 0;
@@ -3882,6 +3959,24 @@ public:
             }
         }
         vte = null;
+    }
+
+    /**
+     * Queues a /compact for the agent in this terminal, sent once the agent has been idle for a while.
+     */
+    RemoteResponse requestCompact() {
+        if (!autoCompact) return RemoteResponse(RemoteExitCode.REFUSED, "auto-compact is off for this agent");
+        final switch (compactQueue.request(MonoTime.currTime)) {
+            case CompactRequestOutcome.QUEUED:
+                if (compactPollID == 0) compactPollID = threadsAddTimeoutDelegate(COMPACT_POLL_MS, &pollCompact);
+                return RemoteResponse(RemoteExitCode.OK,
+                    format("compact queued; it is sent after the agent has been idle for %d s", COMPACT_IDLE_DELAY.total!"seconds"));
+            case CompactRequestOutcome.ALREADY_QUEUED:
+                return RemoteResponse(RemoteExitCode.OK, "compact already queued");
+            case CompactRequestOutcome.COOLING_DOWN:
+                return RemoteResponse(RemoteExitCode.REFUSED,
+                    format("a compact was sent less than %d minutes ago", COMPACT_COOLDOWN.total!"minutes"));
+        }
     }
 
     /**

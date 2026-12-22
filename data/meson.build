@@ -61,7 +61,7 @@ endif
 
 # Build resources
 gresource = gnome.compile_resources(
-    'tilix',
+    'lintilix',
     'resources/tilix.gresource.xml',
     gresource_bundle: true,
     install: true,
@@ -93,13 +93,13 @@ install_data(
 
 # Scripts
 install_data(
-    'scripts/tilix_int.sh',
+    'scripts/lintilix_int.sh',
     install_dir: pkgdatadir / 'scripts'
 )
 
 # Copying Nautilus extension
 install_data(
-    'nautilus/open-tilix.py',
+    'nautilus/open-lintilix.py',
     install_dir: datadir / 'nautilus-python' / 'extensions'
 )
 

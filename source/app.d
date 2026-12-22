@@ -25,10 +25,16 @@ import gx.gtk.vte;
 import gx.tilix.application;
 import gx.tilix.cmdparams;
 import gx.tilix.constants;
+import gx.tilix.remote;
 
 int main(string[] args) {
     static if (USE_FILE_LOGGING) {
         sharedLog = new shared FileLogger("/tmp/tilix.log");
+    }
+
+    // Commands for the caller's own pane need no display, so answer them before GTK starts
+    if (isRemoteCommand(args[1 .. $])) {
+        return runRemoteCommand(args[1 .. $]);
     }
 
     bool newProcess = false;
@@ -47,6 +53,8 @@ int main(string[] args) {
     }
     try {
         environment.remove("WINDOWID");
+        // Started from a Tilix pane: that pane is not ours, do not hand its ID to our own panes
+        environment.remove("TILIX_ID");
     } catch (Exception e) {
         error("Unexpected error occurred", e);
     }
@@ -127,7 +135,7 @@ int main(string[] args) {
     }
     //append TILIX_ID to args if present
     try {
-        string terminalUUID = environment["TILIX_ID"];
+        string terminalUUID = environment[PANE_ID_VARIABLE];
         trace("Inserting terminal UUID " ~ terminalUUID);
         args ~= ("--" ~ CMD_TERMINAL_UUID ~ "=" ~ terminalUUID);
     }
@@ -177,10 +185,10 @@ private:
         import gtk.Version: Version;
 
         writeln(_("Versions"));
-        writeln("\t" ~ format(_("Tilix version: %s"), APPLICATION_VERSION));
+        writeln("\t" ~ format(_("Tilix version: %s").replace("Tilix", APPLICATION_NAME), APPLICATION_VERSION));
         writeln("\t" ~ format(_("VTE version: %s"), getVTEVersion()));
         writeln("\t" ~ format(_("GTK Version: %d.%d.%d") ~ "\n", Version.getMajorVersion(), Version.getMinorVersion(), Version.getMicroVersion()));
-        writeln(_("Tilix Special Features"));
+        writeln(_("Tilix Special Features").replace("Tilix", APPLICATION_NAME));
         writeln("\t" ~ format(_("Notifications enabled=%b"), checkVTEFeature(TerminalFeature.EVENT_NOTIFICATION)));
         writeln("\t" ~ format(_("Triggers enabled=%b"), checkVTEFeature(TerminalFeature.EVENT_SCREEN_CHANGED)));
         writeln("\t" ~ format(_("Badges enabled=%b"), isVTEBackgroundDrawEnabled));
