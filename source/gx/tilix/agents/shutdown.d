@@ -6,13 +6,24 @@ module gx.tilix.agents.shutdown;
 
 import core.time;
 
+import std.algorithm : map;
+import std.ascii : isAlphaNum;
+import std.conv : to;
+
 import gx.tilix.agents.status;
 
-/// Typed into each agent when its group is closed gracefully. One line, a newline would submit early.
-enum SHUTDOWN_MESSAGE = "LinTilix is closing this group. Stop at a safe point: start nothing new, finish or cleanly abort "
-    ~ "any git, push, deploy or database step in flight, then save your state (handoff note or memory: "
-    ~ "branch, sha, worktree, test pair, next step, traps) so a fresh session can continue. "
-    ~ "Reply \"ready\" in one line and stop.";
+/**
+ * Typed into each agent when its group is closed gracefully. One line, a newline would submit early.
+ * Agents often share a folder, so each gets its own file name or the last one replaces the other notes.
+ */
+string shutdownMessage(string agentName) {
+    string file = "HANDOFF-" ~ agentName.map!(c => isAlphaNum(c) || c == '-' || c == '_' ? c : '-').to!string ~ ".md";
+    return "LinTilix is closing this group. Stop at a safe point: start nothing new, finish or cleanly abort "
+        ~ "any git, push, deploy or database step in flight, then save your state (handoff note or memory: "
+        ~ "branch, sha, worktree, test pair, next step, traps) so a fresh session can continue. "
+        ~ "Other agents may share this folder: name a handoff file " ~ file ~ " and do not overwrite theirs. "
+        ~ "Reply \"ready\" in one line and stop.";
+}
 
 /// How long an agent that never got busy must stay idle to count as done
 enum SHUTDOWN_QUIET = 20.seconds;
@@ -69,6 +80,10 @@ public:
 }
 
 unittest {
+    import std.algorithm : canFind;
+    assert(shutdownMessage("data/qa 1\n").canFind("HANDOFF-data-qa-1-.md"));
+    assert(!shutdownMessage("a\nb").canFind('\n'));
+
     MonoTime t = MonoTime.currTime;
     ShutdownWatch w;
     assert(!w.observe("waiting", t) && w.needsYou);

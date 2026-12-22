@@ -37,7 +37,7 @@ private:
         foreach (uuid, ref watch; watches) {
             Terminal* terminal = uuid in open;
             // A terminal closed by hand has no status and counts as done
-            if (watch.observe(terminal is null ? null : terminal.agentStatus, MonoTime.currTime)) terminal.typeLine(SHUTDOWN_MESSAGE);
+            if (watch.observe(terminal is null ? null : terminal.agentStatus, MonoTime.currTime)) terminal.typeLine(shutdownMessage(terminal.agentName));
         }
         if (watches.byValue.all!(w => w.isDone)) {
             timerID = 0;

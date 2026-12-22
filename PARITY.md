@@ -30,6 +30,8 @@ display, with stand-in `ssh`, `claude` and Chrome programs.
 - New agents and the templates name the exact models, `claude-opus-5-6` and `claude-sonnet-5-6`. WinTilix uses the
   short names `opus` and `sonnet`, which follow the latest version. The short names are still in the list.
 - When ssh ends, the pane keeps the old text so the error can be read. WinTilix clears it.
+- Save and Close gives each agent its own `HANDOFF-NAME.md`. WinTilix leaves the name open, so agents that share a
+  folder can replace each other's note.
 - A pane left out of synchronized input also does not send to the others, as in Tilix.
 - `Ctrl+V` goes to the program when the clipboard has no text, so pasting a picture into Claude Code works.
 - Shift or Ctrl with a right click opens the Tilix menu.

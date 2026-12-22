@@ -2964,6 +2964,11 @@ private:
         });
     }
 
+    /// The session name of the Claude agent in this terminal, empty when there is none
+    public @property string agentName() {
+        return agentInfo.name;
+    }
+
     /// The status of the agent in this terminal, null when there is none
     public @property string agentStatus() {
         if (!hasAgent) return null;
