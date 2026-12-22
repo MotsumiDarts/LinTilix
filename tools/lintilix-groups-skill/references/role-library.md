@@ -47,4 +47,4 @@ The prompt is assembled for you; you supply `mission`, `tasks`, `limits`, and th
 - **Put domain knowledge in tasks and context**: the named standards, frameworks, checklists, tools and typical failure modes. That is where research pays off.
 - **Keep it short.** Each full prompt must stay under 6,000 characters including the shared protocol (about 1,000 of that is protocol; aim for 3,000 to 4,500 in total). Cut adjectives, keep specifics.
 - **Name the human-owned decisions** for that seat (money, safety sign-off, regulatory declarations, outward-facing action).
-- **Use opus for judgement, sonnet for volume.** Coordinator, independent reviewers, standards and hard analysis get opus.
+- **Use opus (`claude-opus-5-6`) for judgement, sonnet (`claude-sonnet-5-6`) for volume.** Coordinator, independent reviewers, standards and hard analysis get opus.

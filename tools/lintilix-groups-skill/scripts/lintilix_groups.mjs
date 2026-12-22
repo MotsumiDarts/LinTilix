@@ -23,9 +23,8 @@ const specsDir = path.resolve(here, "..", "assets", "specs");
 // The group window's role box only offers these six kinds; anything else shows blank and falls back to
 // a grey badge. They drive the tile colour, so non-software roles are mapped onto the nearest kind.
 const KINDS = ["Coordinator", "Reviewer", "Backend", "Ui", "Builder", "Qa"];
-const MODEL_ALIASES = ["opus", "sonnet", "fable"];
-// The prompt travels inside `pwsh -EncodedCommand <base64 of UTF-16>`, about 2.7x its length, and
-// CreateProcess stops at 32,767 characters. 6,000 characters encodes to about 16,000, leaving a wide margin.
+const KNOWN_MODELS = ["claude-opus-5-6", "claude-sonnet-5-6", "opus", "sonnet", "fable"];
+// The same limits as WinTilix, so a group works in both. Linux itself allows much longer prompts.
 const PROMPT_ERROR = 6000;
 const PROMPT_WARN = 4800;
 
@@ -130,7 +129,7 @@ function validateSpec(spec, coreOnly) {
     else seen.add(a.name.toLowerCase());
     if (!KINDS.includes(a.kind)) errors.push(`${label}: kind must be one of ${KINDS.join(", ")} (got '${a.kind}')`);
     if (!a.model?.trim()) errors.push(`${label}: model is required`);
-    else if (!MODEL_ALIASES.includes(a.model)) warnings.push(`${label}: model '${a.model}' is not an alias (${MODEL_ALIASES.join("/")}); fine only if it is a full model name`);
+    else if (!KNOWN_MODELS.includes(a.model)) warnings.push(`${label}: model '${a.model}' is not a known model (${KNOWN_MODELS.join("/")}); fine only if it is a full model name`);
     if (!a.title?.trim()) errors.push(`${label}: title is required`);
     if (!a.mission?.trim()) errors.push(`${label}: mission is required`);
     if (a.access && !ACCESS_RULES[a.access]) errors.push(`${label}: access must be 'write' or 'read-only'`);
@@ -183,7 +182,7 @@ function loadSpec(file, coreOnly) {
 }
 
 function summarize(group) {
-  const rows = group.agents.map((a) => `  ${a.name.padEnd(22)} ${a.role.padEnd(12)} ${a.model.padEnd(7)} prompt ${String(a.prompt.length).padStart(4)} chars`);
+  const rows = group.agents.map((a) => `  ${a.name.padEnd(22)} ${a.role.padEnd(12)} ${a.model.padEnd(17)} prompt ${String(a.prompt.length).padStart(4)} chars`);
   return `${group.name}  (${group.agents.length} agents, worktrees ${group.useWorktrees ? "on" : "off"})\n` + rows.join("\n");
 }
 

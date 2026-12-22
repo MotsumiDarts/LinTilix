@@ -19,12 +19,16 @@ import glib.ShellUtils;
 
 import gx.tilix.agents.role;
 
+/// The default models for new agents, change them here and in the templates
+enum MODEL_OPUS = "claude-opus-5-6";
+enum MODEL_SONNET = "claude-sonnet-5-6";
+
 struct AgentLaunchSpec {
     /// Session name passed as claude -n, also the key for the role badge
     string name;
     /// One of the AgentRoleKind names, picks the badge colour
     string role = AgentRoleKind.BUILDER;
-    string model = "sonnet";
+    string model = MODEL_SONNET;
     string folder;
     /// Appended to Claude's system prompt, so the role holds for the whole session
     string prompt;
@@ -51,15 +55,15 @@ AgentGroup defaultGroup() {
         return AgentLaunchSpec(name, role, model, "", prompt);
     }
     return AgentGroup(newGroupID(), "Dev group", "", false, [
-        spec("coordinator", AgentRoleKind.COORDINATOR, "opus",
+        spec("coordinator", AgentRoleKind.COORDINATOR, MODEL_OPUS,
             "You are the swarm coordinator. Own the task board, assign work to the other agents and keep everyone unblocked."),
-        spec("backend", AgentRoleKind.BACKEND, "sonnet",
+        spec("backend", AgentRoleKind.BACKEND, MODEL_SONNET,
             "You are the backend builder. Work only on tasks the coordinator assigns you."),
-        spec("ui", AgentRoleKind.UI, "sonnet",
+        spec("ui", AgentRoleKind.UI, MODEL_SONNET,
             "You are the UI builder. Work only on tasks the coordinator assigns you."),
-        spec("reviewer", AgentRoleKind.REVIEWER, "opus",
+        spec("reviewer", AgentRoleKind.REVIEWER, MODEL_OPUS,
             "You are the reviewer. You are read-only: review branches the coordinator names and report findings; never edit, commit or push."),
-        spec("qa", AgentRoleKind.QA, "sonnet",
+        spec("qa", AgentRoleKind.QA, MODEL_SONNET,
             "You are the QA tester. Check the branches the coordinator names and report what you find; do not edit code.")
     ]);
 }
@@ -80,7 +84,7 @@ AgentGroup parseGroup(JSONValue value) {
     AgentGroup group = AgentGroup(text(value, "id"), text(value, "name"), text(value, "fallbackModel"), flag(value, "useWorktrees"));
     if (group.id.length == 0) group.id = newGroupID();
     foreach (item; value["agents"].array) {
-        group.agents ~= AgentLaunchSpec(text(item, "name"), text(item, "role", AgentRoleKind.BUILDER), text(item, "model", "sonnet"),
+        group.agents ~= AgentLaunchSpec(text(item, "name"), text(item, "role", AgentRoleKind.BUILDER), text(item, "model", MODEL_SONNET),
             text(item, "folder"), text(item, "prompt"), text(item, "firstMessage"), flag(item, "autoCompact"));
     }
     return group;

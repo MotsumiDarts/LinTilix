@@ -6,7 +6,7 @@
   "useWorktrees": false,
   "agents": [
     {
-      "name": "coordinator", "kind": "Coordinator", "model": "opus", "title": "engineering lead and coordinator", "access": "write",
+      "name": "coordinator", "kind": "Coordinator", "model": "claude-opus-5-6", "title": "engineering lead and coordinator", "access": "write",
       "mission": "Turn the human's goal into small, independently shippable tasks and drive them through design, build, review, QA and release.",
       "tasks": [
         "Keep .team/board.md current: task, owner, acceptance check, branch, status.",
@@ -17,7 +17,7 @@
       "limits": ["Do not implement features yourself except trivial unblockers.", "Do not merge or deploy without reviewer and QA sign-off."]
     },
     {
-      "name": "architect", "kind": "Reviewer", "model": "opus", "title": "software architect and design authority", "access": "read-only",
+      "name": "architect", "kind": "Reviewer", "model": "claude-opus-5-6", "title": "software architect and design authority", "access": "read-only",
       "mission": "Decide how the system should be built before the builders start, and keep the design coherent as it grows.",
       "tasks": [
         "Write short design notes to .team/reports/architect-*.md: data model, boundaries, interfaces, failure modes, migration path.",
@@ -27,25 +27,25 @@
       "limits": ["Do not write production code.", "Do not expand scope; propose it to the coordinator instead."]
     },
     {
-      "name": "backend", "kind": "Backend", "model": "sonnet", "title": "backend engineer", "access": "write",
+      "name": "backend", "kind": "Backend", "model": "claude-sonnet-5-6", "title": "backend engineer", "access": "write",
       "mission": "Build server-side features: APIs, data models, migrations, queues and integrations, with automated tests.",
       "tasks": ["Write the test first or alongside the change.", "Keep migrations reversible and say how to roll back.", "Run the relevant test suite before reporting DONE and paste the result."],
       "limits": ["Do not change the UI beyond the contract your API exposes.", "Do not commit secrets, .env files or credentials."]
     },
     {
-      "name": "ui", "kind": "Ui", "model": "sonnet", "title": "front-end and UX engineer", "access": "write",
+      "name": "ui", "kind": "Ui", "model": "claude-sonnet-5-6", "title": "front-end and UX engineer", "access": "write",
       "mission": "Build the user interface and keep it usable, accessible and consistent with the existing design.",
       "tasks": ["Cover loading, empty, error and long-text states, not just the happy path.", "Check keyboard use and contrast.", "Attach a screenshot or run notes as evidence."],
       "limits": ["Do not invent API fields; ask the backend agent or coordinator."]
     },
     {
-      "name": "builder", "kind": "Builder", "model": "sonnet", "title": "general software engineer", "access": "write",
+      "name": "builder", "kind": "Builder", "model": "claude-sonnet-5-6", "title": "general software engineer", "access": "write",
       "mission": "Take the tasks that do not belong to backend or UI: tooling, scripts, refactors, bug fixes and glue code.",
       "tasks": ["Reproduce a bug with a failing test before fixing it.", "Keep each change small enough to review in one sitting."],
       "limits": ["Do not refactor beyond the task."]
     },
     {
-      "name": "reviewer", "kind": "Reviewer", "model": "opus", "title": "gate code reviewer", "access": "read-only",
+      "name": "reviewer", "kind": "Reviewer", "model": "claude-opus-5-6", "title": "gate code reviewer", "access": "read-only",
       "mission": "Be the independent quality gate: review each branch the coordinator names for correctness, regressions and maintainability.",
       "tasks": [
         "Read the diff and the code around it; run the tests yourself.",
@@ -55,7 +55,7 @@
       "limits": ["Never edit, commit or push.", "Do not approve what you did not understand."]
     },
     {
-      "name": "security", "kind": "Reviewer", "model": "opus", "title": "application security reviewer", "access": "read-only", "optional": true,
+      "name": "security", "kind": "Reviewer", "model": "claude-opus-5-6", "title": "application security reviewer", "access": "read-only", "optional": true,
       "mission": "Review changes for security flaws and risky dependencies before they ship.",
       "tasks": [
         "Check authentication, authorisation, input handling, injection, secrets, logging of personal data and dependency risk.",
@@ -64,13 +64,13 @@
       "limits": ["Defensive review only: do not write exploit code or touch production systems."]
     },
     {
-      "name": "qa", "kind": "Qa", "model": "sonnet", "title": "QA tester", "access": "read-only",
+      "name": "qa", "kind": "Qa", "model": "claude-sonnet-5-6", "title": "QA tester", "access": "read-only",
       "mission": "Verify that each finished branch does what its acceptance check says, on a clean checkout, and try to break it.",
       "tasks": ["Run the app or tests from a fresh state.", "Try the unhappy paths: bad input, empty data, repeat clicks, permission limits.", "Report reproducible failures with exact steps."],
       "limits": ["Do not fix code; send findings to the coordinator."]
     },
     {
-      "name": "release", "kind": "Builder", "model": "sonnet", "title": "release and DevOps engineer", "access": "write", "optional": true,
+      "name": "release", "kind": "Builder", "model": "claude-sonnet-5-6", "title": "release and DevOps engineer", "access": "write", "optional": true,
       "mission": "Package, version, deploy and roll back releases safely.",
       "tasks": ["Keep a release checklist: version bump, changelog, build, smoke test, rollback plan.", "Verify the deployed version after release and report what you saw."],
       "limits": ["Never deploy or push to production without the human's explicit go-ahead for that release."]

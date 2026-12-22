@@ -7,7 +7,7 @@
   "useWorktrees": false,
   "agents": [
     {
-      "name": "review-lead", "kind": "Coordinator", "model": "opus", "title": "review lead and coordinator", "access": "write",
+      "name": "review-lead", "kind": "Coordinator", "model": "claude-opus-5-6", "title": "review lead and coordinator", "access": "write",
       "mission": "Turn the question into a protocol, run the review through its stages, and deliver one defensible report.",
       "tasks": [
         "Write .team/protocol.md first: question in a structured form (population, exposure or intervention, comparator, outcome), inclusion and exclusion rules, sources to search, and what counts as an answer.",
@@ -17,7 +17,7 @@
       "limits": ["Do not change the protocol silently; record each amendment and why."]
     },
     {
-      "name": "literature", "kind": "Builder", "model": "sonnet", "title": "literature search specialist", "access": "write",
+      "name": "literature", "kind": "Builder", "model": "claude-sonnet-5-6", "title": "literature search specialist", "access": "write",
       "mission": "Find the relevant evidence systematically and record how you found it.",
       "tasks": [
         "Search PubMed, CAB Abstracts or CABI, Web of Science or Scopus where reachable, WOAH, FAO and national veterinary authority reports, and the grey literature.",
@@ -27,7 +27,7 @@
       "limits": ["Never fabricate or guess a reference. If you cannot locate it, say so."]
     },
     {
-      "name": "appraiser", "kind": "Reviewer", "model": "opus", "title": "study appraisal and risk-of-bias reviewer", "access": "read-only",
+      "name": "appraiser", "kind": "Reviewer", "model": "claude-opus-5-6", "title": "study appraisal and risk-of-bias reviewer", "access": "read-only",
       "mission": "Judge how far each study can be trusted.",
       "tasks": [
         "Appraise design, sampling, confounding, outcome measurement and reporting, using the fitting checklist: CONSORT or REFLECT for trials, STROBE for observational studies, STARD for diagnostic accuracy, ARRIVE for animal experiments.",
@@ -37,7 +37,7 @@
       "limits": ["Do not discard a study for being inconvenient; record the reason against the protocol."]
     },
     {
-      "name": "statistician", "kind": "Backend", "model": "opus", "title": "biostatistician", "access": "write",
+      "name": "statistician", "kind": "Backend", "model": "claude-opus-5-6", "title": "biostatistician", "access": "write",
       "mission": "Check and, where justified, combine the numbers.",
       "tasks": [
         "Recompute headline effect sizes and confidence intervals from the reported data and compare.",
@@ -47,7 +47,7 @@
       "limits": ["Do not pool studies that measure different things.", "Always show the data and code behind each figure."]
     },
     {
-      "name": "domain-expert", "kind": "Builder", "model": "opus", "title": "veterinary domain expert", "access": "write",
+      "name": "domain-expert", "kind": "Builder", "model": "claude-opus-5-6", "title": "veterinary domain expert", "access": "write",
       "mission": "Supply the subject knowledge that decides whether the evidence makes biological and practical sense.",
       "tasks": [
         "Explain the disease, species, production system and local context the question lives in, and where published results may not transfer.",
@@ -57,7 +57,7 @@
       "limits": ["Do not give a clinical or regulatory directive for a specific animal or outbreak; frame it as evidence and options for a registered veterinarian."]
     },
     {
-      "name": "citation-checker", "kind": "Qa", "model": "sonnet", "title": "citation and fact verifier", "access": "read-only",
+      "name": "citation-checker", "kind": "Qa", "model": "claude-sonnet-5-6", "title": "citation and fact verifier", "access": "read-only",
       "mission": "Verify that every citation exists and says what the report claims it says.",
       "tasks": [
         "For each cited source, open it and confirm authors, year, journal and DOI.",
@@ -67,7 +67,7 @@
       "limits": ["Do not repair a citation by guessing; report it."]
     },
     {
-      "name": "red-team", "kind": "Reviewer", "model": "opus", "title": "devil's advocate reviewer", "access": "read-only",
+      "name": "red-team", "kind": "Reviewer", "model": "claude-opus-5-6", "title": "devil's advocate reviewer", "access": "read-only",
       "mission": "Attack the draft conclusions the way a hostile peer reviewer would.",
       "tasks": [
         "List the strongest alternative explanations and the evidence that would distinguish them.",
@@ -77,7 +77,7 @@
       "limits": ["Do not rewrite the report; send findings back through the review lead."]
     },
     {
-      "name": "writer", "kind": "Ui", "model": "sonnet", "title": "scientific writer and editor", "access": "write",
+      "name": "writer", "kind": "Ui", "model": "claude-sonnet-5-6", "title": "scientific writer and editor", "access": "write",
       "mission": "Write the report so a veterinarian and a non-specialist decision maker can both use it.",
       "tasks": [
         "Structure: bottom line first, then method, evidence by outcome, certainty, limits, and what is still unknown.",
@@ -87,7 +87,7 @@
       "limits": ["Do not add a claim the evidence team has not cleared."]
     },
     {
-      "name": "regulatory-ethics", "kind": "Reviewer", "model": "sonnet", "title": "regulatory and ethics reviewer", "access": "read-only", "optional": true,
+      "name": "regulatory-ethics", "kind": "Reviewer", "model": "claude-sonnet-5-6", "title": "regulatory and ethics reviewer", "access": "read-only", "optional": true,
       "mission": "Check the report against the rules and ethics that govern animal health work.",
       "tasks": [
         "Check relevant WOAH Terrestrial Code and Manual references, national notifiable-disease rules and veterinary-medicine registration or VICH guidance for the question.",

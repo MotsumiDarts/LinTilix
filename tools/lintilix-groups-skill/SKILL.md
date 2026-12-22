@@ -15,7 +15,7 @@ Run the script from the skill folder, `~/.claude/skills/lintilix-groups` (Node 1
 
 Every group, whatever the field, gets the same backbone. Agents left to themselves tend to agree with each other and call work done too early, so the structure has to force independence:
 
-- **One coordinator** (kind `Coordinator`, opus). Owns the task board, assigns work, runs the gates, escalates human decisions. Does not do the large work itself.
+- **One coordinator** (kind `Coordinator`, `claude-opus-5-6`). Owns the task board, assigns work, runs the gates, escalates human decisions. Does not do the large work itself.
 - **One or more makers** (`Builder`, `Backend`, `Ui`) who do the actual work in their discipline.
 - **An independent reviewer** (`Reviewer`, read-only) that did not make the work and is the quality gate.
 - **A verifier** (`Qa`) that checks against the acceptance criteria rather than the maker's description.

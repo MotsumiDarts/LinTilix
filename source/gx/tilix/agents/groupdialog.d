@@ -33,7 +33,7 @@ import gx.tilix.agents.role;
 import gx.tilix.constants;
 import gx.tilix.debuglog;
 
-private immutable string[] MODELS = ["opus", "sonnet", "fable"];
+private immutable string[] MODELS = [MODEL_OPUS, MODEL_SONNET, "opus", "sonnet", "fable"];
 
 private immutable string[] TEMPLATE_FILES = [
     "mechanical-mechatronic-engineering-core", "mechanical-mechatronic-engineering",
@@ -103,7 +103,7 @@ public:
         cbModel = new ComboBoxText(true);
         foreach (model; MODELS) cbModel.appendText(model);
         (cast(Entry) cbModel.getChild()).setText(spec.model.length > 0 ? spec.model : "");
-        cbModel.setTooltipText(_("claude --model: an alias (opus, sonnet, fable) or a full model name"));
+        cbModel.setTooltipText(_("claude --model: a full model name, or an alias (opus, sonnet, fable) for the latest version"));
         Button btnRemove = new Button("window-close-symbolic", IconSize.MENU);
         btnRemove.setTooltipText(_("Remove this agent"));
         btnRemove.addOnClicked(delegate(Button) { onRemove(this); });
