@@ -36,6 +36,13 @@ struct AgentLaunchSpec {
     string firstMessage;
     /// Lets the agent ask for /compact with "lintilix compact"
     bool autoCompact;
+    /// Starts with Remote Control on, so the session can be followed and answered in the Claude mobile app
+    bool mobile;
+}
+
+/// The seats that talk to the user are on the phone unless the group says otherwise
+bool isMobileByDefault(string name, string role) {
+    return role == AgentRoleKind.COORDINATOR || name.toLower().replace("-", "").canFind("sidekick");
 }
 
 struct AgentGroup {
@@ -52,7 +59,7 @@ struct AgentGroup {
 
 AgentGroup defaultGroup() {
     AgentLaunchSpec spec(string name, string role, string model, string prompt) {
-        return AgentLaunchSpec(name, role, model, "", prompt);
+        return AgentLaunchSpec(name, role, model, "", prompt, null, false, isMobileByDefault(name, role));
     }
     return AgentGroup(newGroupID(), "Dev group", "", false, [
         spec("coordinator", AgentRoleKind.COORDINATOR, MODEL_OPUS,
@@ -86,6 +93,8 @@ AgentGroup parseGroup(JSONValue value) {
     foreach (item; value["agents"].array) {
         group.agents ~= AgentLaunchSpec(text(item, "name"), text(item, "role", AgentRoleKind.BUILDER), text(item, "model", MODEL_SONNET),
             text(item, "folder"), text(item, "prompt"), text(item, "firstMessage"), flag(item, "autoCompact"));
+        AgentLaunchSpec* added = &group.agents[$ - 1];
+        added.mobile = "mobile" in item ? flag(item, "mobile") : isMobileByDefault(added.name, added.role);
     }
     return group;
 }
@@ -98,6 +107,7 @@ private JSONValue toJSON(const AgentGroup group) {
         JSONValue item = ["name" : spec.name, "role" : spec.role, "model" : spec.model, "folder" : spec.folder,
             "prompt" : spec.prompt, "firstMessage" : spec.firstMessage];
         item["autoCompact"] = JSONValue(spec.autoCompact);
+        item["mobile"] = JSONValue(spec.mobile);
         agents ~= item;
     }
     value["agents"] = JSONValue(agents);
@@ -157,6 +167,8 @@ string buildAgentScript(const AgentLaunchSpec spec, string folder, string fallba
     void option(string flag, string value) {
         if (value.strip().length > 0) script ~= flag ~ ShellUtils.shellQuote(value.strip());
     }
+    // Named, or a first message without other options after it would be taken as the name
+    if (spec.mobile) option(" --remote-control ", spec.name);
     option(" --model ", spec.model);
     option(" --fallback-model ", fallbackModel);
     option(" --append-system-prompt ", spec.prompt);
@@ -227,6 +239,9 @@ unittest {
     auto run = execute(args, ["PATH" : dir ~ ":" ~ environment["PATH"]]);
     assert(run.output == dir ~ "\n[-n][qa][--model][opus][--fallback-model][sonnet][--append-system-prompt]"
         ~ "[It's \"quoted\" $HOME `x`\nline two][go; now]", run.output);
+    spec.mobile = true;
+    assert(buildAgentScript(spec, dir, "", "true").canFind("-n 'qa' --remote-control 'qa' --model 'opus'"));
+    assert(isMobileByDefault("lims-side-kick", "Builder") && !isMobileByDefault("qa", "Qa"));
 }
 
 unittest {
@@ -245,6 +260,9 @@ unittest {
     assert(loadGroups(path).length == 2);
     deleteGroup(path, "2");
     assert(loadGroups(path) == [group]);
+    // Groups saved before the setting existed, or by WinTilix
+    std.file.write(path, `[{"id":"1","name":"old","agents":[{"name":"lead","role":"Coordinator"},{"name":"qa","role":"Qa"},{"name":"c","role":"Coordinator","mobile":false}]}]`);
+    assert(loadGroups(path)[0].agents.map!(a => a.mobile).array == [true, false, false]);
     std.file.write(path, "[");
     assertThrown(saveGroup(path, group));
 

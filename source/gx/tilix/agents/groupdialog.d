@@ -62,7 +62,7 @@ private:
     AgentLaunchSpec original;
     Entry eName, eFolder, ePrompt, eFirst;
     ComboBoxText cbRole, cbModel;
-    CheckButton cbCompact;
+    CheckButton cbCompact, cbMobile;
 
     static Entry entry(string text, string tooltip) {
         Entry e = new Entry();
@@ -132,7 +132,13 @@ public:
         rows.add(labelled(_("Folder"), eFolder, btnBrowse));
         rows.add(labelled(_("Role prompt"), ePrompt));
         rows.add(labelled(_("First message"), eFirst));
-        rows.add(cbCompact);
+        cbMobile = new CheckButton(_("Claude mobile"));
+        cbMobile.setActive(spec.mobile);
+        cbMobile.setTooltipText(_("Starts with Remote Control on (claude --remote-control), so you can follow and answer this agent in the Claude mobile app or on claude.ai/code"));
+        Box options = new Box(Orientation.HORIZONTAL, 18);
+        options.add(cbCompact);
+        options.add(cbMobile);
+        rows.add(options);
         add(rows);
     }
 
@@ -140,7 +146,7 @@ public:
         string role = cbRole.getActiveId();
         return AgentLaunchSpec(eName.getText(), role.length > 0 ? role : cast(string) AgentRoleKind.BUILDER,
             cbModel.getActiveText().strip(), eFolder.getText().strip(), value(ePrompt, original.prompt),
-            value(eFirst, original.firstMessage), cbCompact.getActive());
+            value(eFirst, original.firstMessage), cbCompact.getActive(), cbMobile.getActive());
     }
 }
 

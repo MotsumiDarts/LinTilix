@@ -33,6 +33,7 @@ A spec is the compact file you write. `scripts/lintilix_groups.mjs compose|insta
 | `name` | Becomes the `claude -n` session name and the address teammates use. Letters, digits, `.`, `_`, `-`; unique. |
 | `kind` | `Coordinator`, `Reviewer`, `Backend`, `Ui`, `Builder` or `Qa`. Only these six appear in the app's role box. Drives the tile colour. |
 | `model` | `claude-opus-5-6` or `claude-sonnet-5-6` by default. An alias (`opus`, `sonnet`, `fable`) follows the latest version; any full model name works. Opus for coordination, independent review and hard analysis; sonnet for volume work. |
+| `mobile` | Optional. `true` starts the agent with Remote Control on, for the Claude mobile app. Left out: on for the Coordinator and for names with "sidekick". |
 | `access` | `write` (default) or `read-only`. Read-only agents may only write their own notes under `.team/reports/`. Use it for reviewers, auditors, QA that must not fix what they find. |
 | `optional` | Seat skipped by `--core-only`. Optional seats must not be the only Reviewer or Qa. |
 | `regulated` | Set for domains with standards or legal duties; the validator then warns if no Reviewer looks like a standards, compliance or ethics seat. |

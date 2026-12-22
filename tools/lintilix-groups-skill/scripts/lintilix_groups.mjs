@@ -169,6 +169,7 @@ function composeGroup(spec, coreOnly, suffix = "") {
       folder: a.folder ?? "",
       prompt: buildPrompt(spec, a, team),
       firstMessage: a.firstMessage ?? "",
+      ...(typeof a.mobile === "boolean" ? { mobile: a.mobile } : {}),
     })),
   };
 }

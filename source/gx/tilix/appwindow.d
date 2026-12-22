@@ -401,6 +401,10 @@ private:
     Button btnUpdates;
     uint updatePollID;
     GroupShutdownRun[string] shutdowns;
+    /// Saves the agents of every tab because the computer shuts down
+    GroupShutdownRun endRun;
+    void delegate()[] endCallbacks;
+    bool savedForEnd;
 
     void showStatus(string text) {
         if (lblStatus !is null) lblStatus.setText(text);
@@ -1526,6 +1530,13 @@ private:
 
     bool onWindowClosed(Event event, Widget widget) {
         if (_noPrompt) return false;
+        if (tilix.isSessionEnding) {
+            if (saveAgentsForSessionEnd(&closeAfterSave)) return true;
+            // The agents are done, only ask about other programs
+            return hasOtherProcesses && !promptCanCloseProcesses(gsSettings, this, getProcessInformation());
+        }
+        if (endRun !is null && askUser(_("The agents are still saving their work"), endRun.describe(),
+            [_("Keep Waiting"), _("Close Now")]) != 1) return true;
         ProcessInformation pi = getProcessInformation();
         if (pi.children.length > 0) {
             return !promptCanCloseProcesses(gsSettings, this, pi);
@@ -1533,6 +1544,22 @@ private:
             return !showConfirmDialog(this, _("There are multiple sessions open, close anyway?"), gsSettings, SETTINGS_PROMPT_ON_CLOSE_KEY);
         }
         return false;
+    }
+
+    /// A program that is not an agent still runs in one of the terminals
+    @property bool hasOtherProcesses() {
+        string name;
+        return getSessions().any!(s => s.allTerminals.any!(t => t.agentStatus is null && t.isProcessRunning(name)));
+    }
+
+    void closeAfterSave() {
+        if (!tilix.isSessionEnding) {
+            savedForEnd = false;
+            showStatus(_("The shutdown was cancelled. Every agent saved its state and is still open."));
+            return;
+        }
+        if (hasOtherProcesses && !promptCanCloseProcesses(gsSettings, this, getProcessInformation())) return;
+        closeNoPrompt();
     }
 
     void onWindowDestroyed(Widget) {
@@ -1545,6 +1572,11 @@ private:
         updatePollID = 0;
         foreach (run; shutdowns) run.stop();
         shutdowns = null;
+        if (endRun !is null) endRun.stop();
+        endRun = null;
+        // Whoever waits for this window can go on
+        foreach (callback; endCallbacks) if (callback != &closeAfterSave) callback();
+        endCallbacks = null;
         tilix.removeAppWindow(this);
         sessionActions.destroy();
         sessionActions = null;
@@ -2190,6 +2222,44 @@ public:
 
     void initialize(Session session) {
         addSession(session);
+    }
+
+    /**
+     * Asks every agent in this window to save because the computer shuts down, and calls onDone when all did.
+     * Returns: false when there is nothing to wait for, onDone is not called then
+     */
+    bool saveAgentsForSessionEnd(void delegate() onDone) {
+        if (endRun !is null) {
+            if (!endCallbacks.canFind(onDone)) endCallbacks ~= onDone;
+            return true;
+        }
+        gx.tilix.terminal.terminal.Terminal[] all() {
+            return _destroyed ? null : getSessions().map!(s => s.allTerminals).join;
+        }
+        if (savedForEnd || !all().any!(t => t.agentStatus !is null)) return false;
+        // A tab that was already closing would otherwise close while its agents answer this
+        foreach (run; shutdowns) run.stop();
+        shutdowns = null;
+        endCallbacks = [onDone];
+        void progress() {
+            if (endRun !is null) showStatus(_("Shutting down: ") ~ endRun.describe());
+        }
+        endRun = new GroupShutdownRun(&all, &progress, delegate() {
+            endRun = null;
+            savedForEnd = true;
+            showStatus(_("Shutting down: every agent saved its state."));
+            info("Every agent saved its state for the shutdown");
+            auto callbacks = endCallbacks;
+            endCallbacks = null;
+            foreach (callback; callbacks) callback();
+        }, true);
+        progress();
+        return true;
+    }
+
+    /// The shutdown was cancelled, so a later one must ask the agents again
+    void forgetSessionEnd() {
+        savedForEnd = false;
     }
 
     void closeNoPrompt() {

@@ -17,6 +17,20 @@ See [PARITY.md](PARITY.md) for what was checked and what differs.
 
 Exit codes: 0 done, 2 refused, 3 not inside a LinTilix pane, 4 LinTilix is not running.
 
+**Shutting down.** When you shut down, restart or log out from KDE, LinTilix asks every Claude session in its
+terminals to save its state, and closes when they are done. KDE waits up to 2 minutes. An open question is dismissed
+with Escape after 10 seconds, never answered. `systemctl poweroff` and `shutdown` only wait as long as systemd allows,
+5 seconds by default. To allow 2 minutes there as well:
+
+```bash
+sudo mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nInhibitDelayMaxSec=120\n' | sudo tee /etc/systemd/logind.conf.d/50-lintilix.conf
+sudo systemctl reload systemd-logind
+```
+
+**Claude mobile.** Agents with *Claude mobile* ticked start with `claude --remote-control`, so you can follow and answer
+them in the Claude app. It is on by default for coordinators and for agents with "sidekick" in their name.
+
 **Build and install for your user** (Fedora: `ldc meson gtkd-devel vte291-devel libsecret-devel po4a`):
 
 ```bash

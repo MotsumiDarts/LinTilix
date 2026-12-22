@@ -32,6 +32,8 @@ display, with stand-in `ssh`, `claude` and Chrome programs.
 - When ssh ends, the pane keeps the old text so the error can be read. WinTilix clears it.
 - Save and Close gives each agent its own `HANDOFF-NAME.md`. WinTilix leaves the name open, so agents that share a
   folder can replace each other's note.
+- When the computer shuts down or you log out, every Claude session in LinTilix is asked to save first. WinTilix does not.
+- Coordinators and sidekicks start with Remote Control on, for the Claude mobile app. Each agent has a checkbox.
 - A pane left out of synchronized input also does not send to the others, as in Tilix.
 - `Ctrl+V` goes to the program when the clipboard has no text, so pasting a picture into Claude Code works.
 - Shift or Ctrl with a right click opens the Tilix menu.

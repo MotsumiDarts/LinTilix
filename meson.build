@@ -82,6 +82,7 @@ tilix_sources = [
     'source/gx/tilix/debuglog.d',
     'source/gx/tilix/encoding.d',
     'source/gx/tilix/links.d',
+    'source/gx/tilix/sessionend.d',
     'source/gx/tilix/preferences.d',
     'source/gx/tilix/remote.d',
     'source/gx/tilix/session.d',

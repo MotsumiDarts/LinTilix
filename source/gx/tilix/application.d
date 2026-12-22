@@ -75,6 +75,7 @@ import gx.tilix.common;
 import gx.tilix.constants;
 import gx.tilix.remote;
 import gx.tilix.session;
+import gx.tilix.sessionend;
 import gx.tilix.terminal.terminal;
 import gx.tilix.preferences;
 import gx.tilix.shortcuts;
@@ -119,6 +120,7 @@ private:
     CommandParameters cp;
 
     AppWindow[] appWindows;
+    SessionEndWatcher sessionEnd;
     PreferenceDialog preferenceDialog;
 
     //Background Image for terminals, store it here as singleton instance
@@ -529,6 +531,9 @@ private:
     }
 
     void onAppStartup(GApplication) {
+        sessionEnd = new SessionEndWatcher(&saveAgentsForShutdown, delegate() {
+            foreach (window; appWindows) window.forgetSessionEnd();
+        });
         trace("Startup App Signal");
         Settings.getDefault.addOnNotify(&handleThemeChange, "gtk-theme-name", ConnectFlags.AFTER);
         loadResources();
@@ -588,6 +593,20 @@ private:
                 gsProfile.destroy();
             }
         }
+    }
+
+    /// The computer shuts down without asking the windows to close, hold it until the agents saved
+    void saveAgentsForShutdown() {
+        size_t busy;
+        void done() {
+            if (--busy == 0) sessionEnd.release();
+        }
+        foreach (window; appWindows) {
+            // Counted first, so a window that is done early cannot release the others
+            busy++;
+            if (!window.saveAgentsForSessionEnd(&done)) busy--;
+        }
+        if (busy == 0) sessionEnd.release();
     }
 
     void onAppShutdown(GApplication) {
@@ -963,6 +982,11 @@ public:
 
 // Events
 public:
+
+    /// The user logs out or the computer shuts down
+    @property bool isSessionEnding() {
+        return sessionEnd !is null && sessionEnd.isSessionEnding;
+    }
     /**
     * Invoked when the GTK theme or theme-variant has changed. While
     * things could listen to gtk.Settings.addOnNotify directly,

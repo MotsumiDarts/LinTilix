@@ -2964,6 +2964,11 @@ private:
         });
     }
 
+    /// Presses Escape in this terminal only
+    public void typeEscape() {
+        if (vte !is null) feedChild("\x1b", true);
+    }
+
     /// The session name of the Claude agent in this terminal, empty when there is none
     public @property string agentName() {
         return agentInfo.name;
